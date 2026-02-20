@@ -25,6 +25,8 @@ enum StoryStatus {
 enum DictionarySource {
   kaikki_open
   dictionaryapi_free
+  aictionary_open
+  remix_webp_ocr
   oxford_licensed
   cambridge_licensed
 }
@@ -272,6 +274,7 @@ model DictionaryEntry {
   partOfSpeech   String?
   definitionsZh  Json
   definitionsEn  Json
+  senses         Json?
   examples       Json?
   sourceUrl      String?
   sourceLicense  String?

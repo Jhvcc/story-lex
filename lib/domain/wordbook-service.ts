@@ -101,7 +101,11 @@ const mapCandidates = (
   });
 };
 
-const fetchRows = async (input: CandidateInput, relaxed: boolean) => {
+type FetchMode = "strict" | "relaxed" | "level_relaxed";
+
+const fetchRows = async (input: CandidateInput, mode: FetchMode) => {
+  const relaxed = mode !== "strict";
+  const ignoreLevel = mode === "level_relaxed";
   const [minRank, maxRank] = input.frequencyRankRange ?? [1, 1_000_000];
   const wordWhere: {
     level?: string;
@@ -109,7 +113,7 @@ const fetchRows = async (input: CandidateInput, relaxed: boolean) => {
     frequencyRank?: { gte: number; lte: number };
   } = {};
 
-  if (input.level) {
+  if (!ignoreLevel && input.level) {
     wordWhere.level = input.level;
   }
 
@@ -164,13 +168,19 @@ const evaluateGate1 = (candidates: WordCandidate[], n: number): GateResult => {
 };
 
 export const getWordCandidates = async (input: CandidateInput): Promise<CandidateOutput> => {
-  const strictRows = await fetchRows(input, false);
+  const strictRows = await fetchRows(input, "strict");
   let candidates = mapCandidates(strictRows, input.today);
   let gate1 = evaluateGate1(candidates, input.n);
 
   if (!gate1.pass) {
-    const relaxedRows = await fetchRows(input, true);
+    const relaxedRows = await fetchRows(input, "relaxed");
     candidates = mapCandidates(relaxedRows, input.today);
+    gate1 = evaluateGate1(candidates, input.n);
+  }
+
+  if (!gate1.pass && input.level) {
+    const levelRelaxedRows = await fetchRows(input, "level_relaxed");
+    candidates = mapCandidates(levelRelaxedRows, input.today);
     gate1 = evaluateGate1(candidates, input.n);
   }
 

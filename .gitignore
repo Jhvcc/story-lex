@@ -44,3 +44,12 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# local vendor snapshots / generated source artifacts
+data/sources/vendor/remix-words-funny/webp/*
+!data/sources/vendor/remix-words-funny/webp/.gitkeep
+data/sources/vendor/aictionary/**
+!data/sources/vendor/aictionary/.gitkeep
+!data/sources/vendor/manifest.json
+data/sources/normalized/*.json
+!data/sources/normalized/.gitkeep

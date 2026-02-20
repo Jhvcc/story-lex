@@ -17,8 +17,20 @@ type DictionaryEntryView = {
   partOfSpeech: string | null;
   definitionsEn: string[];
   definitionsZh: string[];
+  senses: Array<{
+    partOfSpeech: string | null;
+    definitionsEn: string[];
+    definitionsZh: string[];
+    examples: string[];
+  }>;
   examples: string[];
-  source: "kaikki_open" | "dictionaryapi_free" | "oxford_licensed" | "cambridge_licensed";
+  source:
+    | "kaikki_open"
+    | "dictionaryapi_free"
+    | "aictionary_open"
+    | "remix_webp_ocr"
+    | "oxford_licensed"
+    | "cambridge_licensed";
   sourceUrl: string | null;
   sourceLicense: string | null;
   sourceUpdatedAt: string | null;
@@ -28,6 +40,8 @@ type DictionaryEntryView = {
 const sourceKeyMap: Record<DictionaryEntryView["source"], string> = {
   kaikki_open: "source.kaikki_open",
   dictionaryapi_free: "source.dictionaryapi_free",
+  aictionary_open: "source.aictionary_open",
+  remix_webp_ocr: "source.remix_webp_ocr",
   oxford_licensed: "source.oxford_licensed",
   cambridge_licensed: "source.cambridge_licensed",
 };
@@ -138,21 +152,46 @@ export function DictionaryBrowser() {
             ) : null}
 
             <div>
-              <h3 className="mb-1 text-sm font-semibold">{t("definitionZh")}</h3>
-              <ul className="list-disc space-y-1 pl-5 text-sm text-zinc-700">
-                {(entry.definitionsZh.length > 0 ? entry.definitionsZh : [t("fallbackDefinitionZh")]).map((item, index) => (
-                  <li key={`zh-${index}`}>{item}</li>
+              <h3 className="mb-2 text-sm font-semibold">{t("sensesTitle")}</h3>
+              <div className="space-y-3">
+                {(entry.senses.length > 0
+                  ? entry.senses
+                  : [
+                      {
+                        partOfSpeech: entry.partOfSpeech,
+                        definitionsZh: entry.definitionsZh,
+                        definitionsEn: entry.definitionsEn,
+                        examples: [],
+                      },
+                    ]
+                ).map((sense, senseIndex) => (
+                  <section key={`sense-${senseIndex}`} className="rounded border border-zinc-100 bg-zinc-50 p-3">
+                    <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-zinc-700">
+                      {t("partOfSpeechGroup", { pos: sense.partOfSpeech || t("fallbackPartOfSpeech") })}
+                    </p>
+                    <div>
+                      <h4 className="mb-1 text-sm font-semibold">{t("definitionZh")}</h4>
+                      <ul className="list-disc space-y-1 pl-5 text-sm text-zinc-700">
+                        {(sense.definitionsZh.length > 0 ? sense.definitionsZh : [t("fallbackDefinitionZh")]).map(
+                          (item, index) => (
+                            <li key={`sense-zh-${senseIndex}-${index}`}>{item}</li>
+                          ),
+                        )}
+                      </ul>
+                    </div>
+                    <div className="mt-2">
+                      <h4 className="mb-1 text-sm font-semibold">{t("definitionEn")}</h4>
+                      <ul className="list-disc space-y-1 pl-5 text-sm text-zinc-700">
+                        {(sense.definitionsEn.length > 0 ? sense.definitionsEn : [t("fallbackDefinitionEn")]).map(
+                          (item, index) => (
+                            <li key={`sense-en-${senseIndex}-${index}`}>{item}</li>
+                          ),
+                        )}
+                      </ul>
+                    </div>
+                  </section>
                 ))}
-              </ul>
-            </div>
-
-            <div>
-              <h3 className="mb-1 text-sm font-semibold">{t("definitionEn")}</h3>
-              <ul className="list-disc space-y-1 pl-5 text-sm text-zinc-700">
-                {(entry.definitionsEn.length > 0 ? entry.definitionsEn : [t("fallbackDefinitionEn")]).map((item, index) => (
-                  <li key={`en-${index}`}>{item}</li>
-                ))}
-              </ul>
+              </div>
             </div>
 
             <div className="rounded border border-zinc-100 bg-zinc-50 p-3 text-xs text-zinc-800">

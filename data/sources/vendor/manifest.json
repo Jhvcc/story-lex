@@ -1,0 +1,18 @@
+[
+  {
+    "sourceName": "remix-words-funny",
+    "type": "ocr_images",
+    "path": "data/sources/vendor/remix-words-funny/webp",
+    "version": "local-snapshot",
+    "license": "See upstream repository license",
+    "updatedAt": ""
+  },
+  {
+    "sourceName": "aictionary",
+    "type": "json_dict",
+    "path": "data/sources/vendor/aictionary/dictionary",
+    "version": "local-snapshot",
+    "license": "See upstream repository license",
+    "updatedAt": ""
+  }
+]

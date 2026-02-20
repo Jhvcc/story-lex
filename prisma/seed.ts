@@ -3,8 +3,24 @@ import { readFile } from "fs/promises";
 import path from "path";
 
 import { PrismaClient } from "@prisma/client";
+import { PrismaNeon } from "@prisma/adapter-neon";
+import { PrismaPg } from "@prisma/adapter-pg";
 
-const prisma = new PrismaClient();
+const createPrismaClient = () => {
+  const databaseUrl = process.env.DATABASE_URL ?? "postgresql://postgres:postgres@localhost:5432/storylex";
+  const useNeonAdapter =
+    process.env.PRISMA_USE_NEON === "true" || Boolean(databaseUrl && databaseUrl.includes("neon.tech"));
+
+  if (useNeonAdapter) {
+    const adapter = new PrismaNeon({ connectionString: databaseUrl });
+    return new PrismaClient({ adapter });
+  }
+
+  const adapter = new PrismaPg({ connectionString: databaseUrl });
+  return new PrismaClient({ adapter });
+};
+
+const prisma = createPrismaClient();
 
 const SEED_USER_ID = process.env.SEED_USER_ID ?? "seed_user";
 const ADMIN_EMAILS = (process.env.ADMIN_EMAILS ?? "")
@@ -14,6 +30,8 @@ const ADMIN_EMAILS = (process.env.ADMIN_EMAILS ?? "")
 
 const DATA_DIR = path.join(process.cwd(), "data", "wordbooks");
 const MANIFEST_PATH = path.join(DATA_DIR, "manifest.json");
+const NORMALIZED_DIR = path.join(process.cwd(), "data", "sources", "normalized");
+const MERGED_LEXICON_PATH = path.join(NORMALIZED_DIR, "merged_lexicon.json");
 
 type ManifestEntry = {
   id: string;
@@ -42,6 +60,25 @@ type LoadStats = {
   skippedInvalid: number;
   invalidLevelFallbackCount: number;
   duplicateInBookCount: number;
+};
+
+type MergedSense = {
+  partOfSpeech: string | null;
+  definitionsEn: string[];
+  definitionsZh: string[];
+  examples: string[];
+};
+
+type MergedEntry = {
+  text: string;
+  lemma?: string;
+  level?: string;
+  partOfSpeech?: string | null;
+  definitionsEn?: string[];
+  definitionsZh?: string[];
+  senses?: MergedSense[];
+  sourceCoverage?: string[];
+  ocrCount?: number;
 };
 
 const VALID_LEVELS = new Set(["A1", "A2", "B1", "B2", "C1", "C2"]);
@@ -261,8 +298,99 @@ const loadBookWords = async (book: ManifestEntry): Promise<{ words: Map<string, 
   return { words, stats };
 };
 
+const sanitizeStringArray = (value: unknown): string[] => {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+  return value.filter((item): item is string => typeof item === "string" && item.trim().length > 0);
+};
+
+const sanitizeSenses = (value: unknown): MergedSense[] => {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+
+  const senses: MergedSense[] = [];
+  for (const item of value) {
+    if (!item || typeof item !== "object") {
+      continue;
+    }
+    const raw = item as Record<string, unknown>;
+    const partOfSpeech =
+      typeof raw.partOfSpeech === "string" && raw.partOfSpeech.trim().length > 0 ? raw.partOfSpeech.trim() : null;
+    const definitionsEn = sanitizeStringArray(raw.definitionsEn);
+    const definitionsZh = sanitizeStringArray(raw.definitionsZh);
+    const examples = sanitizeStringArray(raw.examples);
+    if (definitionsEn.length === 0 && definitionsZh.length === 0) {
+      continue;
+    }
+    senses.push({
+      partOfSpeech,
+      definitionsEn,
+      definitionsZh,
+      examples,
+    });
+  }
+
+  return senses;
+};
+
+const loadMergedLexicon = async (): Promise<Map<string, MergedEntry>> => {
+  const raw = await readFile(MERGED_LEXICON_PATH, "utf8").catch(() => "");
+  if (!raw) {
+    console.warn(`[seed] merged lexicon not found at ${MERGED_LEXICON_PATH}, fallback to wordbook text only`);
+    return new Map();
+  }
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    console.warn(`[seed] invalid merged lexicon JSON, fallback to wordbook text only`);
+    return new Map();
+  }
+
+  const records = Array.isArray((parsed as { entries?: unknown[] }).entries)
+    ? ((parsed as { entries: unknown[] }).entries ?? [])
+    : [];
+
+  const result = new Map<string, MergedEntry>();
+
+  for (const item of records) {
+    if (!item || typeof item !== "object") {
+      continue;
+    }
+    const rawEntry = item as Record<string, unknown>;
+    const normalizedText = normalizeWord(String(rawEntry.text ?? ""));
+    if (!normalizedText) {
+      continue;
+    }
+
+    const sourceCoverage = sanitizeStringArray(rawEntry.sourceCoverage);
+    const definitionsEn = sanitizeStringArray(rawEntry.definitionsEn);
+    const definitionsZh = sanitizeStringArray(rawEntry.definitionsZh);
+    const senses = sanitizeSenses(rawEntry.senses);
+
+    result.set(normalizedText, {
+      text: normalizedText,
+      lemma: normalizeWord(String(rawEntry.lemma ?? "")) || normalizedText,
+      level: String(rawEntry.level ?? "").trim().toUpperCase(),
+      partOfSpeech: typeof rawEntry.partOfSpeech === "string" ? rawEntry.partOfSpeech.trim() : null,
+      definitionsEn,
+      definitionsZh,
+      senses,
+      sourceCoverage,
+      ocrCount: typeof rawEntry.ocrCount === "number" ? rawEntry.ocrCount : undefined,
+    });
+  }
+
+  console.log(`[seed] loaded merged lexicon entries=${result.size}`);
+  return result;
+};
+
 async function main() {
   const manifest = await loadManifest();
+  const mergedLexicon = await loadMergedLexicon();
 
   const allWords = new Map<string, ParsedWord>();
   const wordsByBook = new Map<string, Set<string>>();
@@ -352,32 +480,49 @@ async function main() {
 
   for (let index = 0; index < orderedWords.length; index += 1) {
     const word = orderedWords[index]!;
+    const merged = mergedLexicon.get(word.text);
     const frequencyRank = index + 1;
+    const level = normalizeLevel(merged?.level ?? word.level, word.level).level;
+    const partOfSpeech = merged?.partOfSpeech ?? word.partOfSpeech;
+    const definitionEn = merged?.definitionsEn?.[0] ?? word.definitionEn;
+    const definitionZh = merged?.definitionsZh?.[0] ?? word.definitionZh;
 
     const saved = await prisma.word.upsert({
       where: { text: word.text },
       update: {
         lemma: word.lemma,
-        level: word.level,
-        partOfSpeech: word.partOfSpeech,
+        level,
+        partOfSpeech,
         frequencyRank,
-        definitionEn: word.definitionEn,
-        definitionZh: word.definitionZh,
+        definitionEn,
+        definitionZh,
       },
       create: {
         id: toStableWordId(word.text),
         text: word.text,
         lemma: word.lemma,
-        level: word.level,
-        partOfSpeech: word.partOfSpeech,
+        level,
+        partOfSpeech,
         phoneticIpa: null,
         frequencyRank,
-        definitionEn: word.definitionEn,
-        definitionZh: word.definitionZh,
+        definitionEn,
+        definitionZh,
       },
     });
 
     wordIdByText.set(word.text, saved.id);
+
+    const sourceCoverage = new Set(merged?.sourceCoverage ?? []);
+    const hasAictionary = sourceCoverage.has("aictionary_open");
+    const hasRemix = sourceCoverage.has("remix_webp_ocr");
+    const senses = merged?.senses ?? [];
+    const mergedDefinitionsEn =
+      merged?.definitionsEn && merged.definitionsEn.length > 0 ? merged.definitionsEn : [definitionEn];
+    const mergedDefinitionsZh =
+      merged?.definitionsZh && merged.definitionsZh.length > 0 ? merged.definitionsZh : [definitionZh];
+    const isKaikkiPrimary = !hasAictionary && !hasRemix;
+    const isAictionaryPrimary = hasAictionary;
+    const isRemixPrimary = !hasAictionary && hasRemix;
 
     await prisma.dictionaryEntry.upsert({
       where: {
@@ -388,13 +533,14 @@ async function main() {
       },
       update: {
         headword: word.text,
-        partOfSpeech: word.partOfSpeech,
-        definitionsEn: [word.definitionEn],
-        definitionsZh: [word.definitionZh],
+        partOfSpeech,
+        definitionsEn: [definitionEn],
+        definitionsZh: [definitionZh],
+        senses,
         examples: [],
         sourceUrl: "https://kaikki.org/dictionary/",
         sourceLicense: "CC BY-SA 3.0 and GFDL",
-        isPrimary: true,
+        isPrimary: isKaikkiPrimary,
         lastSyncedAt: new Date(),
       },
       create: {
@@ -404,15 +550,94 @@ async function main() {
         headword: word.text,
         phoneticIpa: null,
         audioUrl: null,
-        partOfSpeech: word.partOfSpeech,
-        definitionsEn: [word.definitionEn],
-        definitionsZh: [word.definitionZh],
+        partOfSpeech,
+        definitionsEn: [definitionEn],
+        definitionsZh: [definitionZh],
+        senses,
         examples: [],
         sourceUrl: "https://kaikki.org/dictionary/",
         sourceLicense: "CC BY-SA 3.0 and GFDL",
-        isPrimary: true,
+        isPrimary: isKaikkiPrimary,
       },
     });
+
+    if (hasAictionary) {
+      await prisma.dictionaryEntry.upsert({
+        where: {
+          wordId_source: {
+            wordId: saved.id,
+            source: "aictionary_open",
+          },
+        },
+        update: {
+          headword: word.text,
+          partOfSpeech,
+          definitionsEn: mergedDefinitionsEn,
+          definitionsZh: mergedDefinitionsZh,
+          senses,
+          examples: senses.flatMap((sense) => sense.examples),
+          sourceUrl: "https://github.com/ahpxex/Aictionary",
+          sourceLicense: "See upstream repository license",
+          isPrimary: isAictionaryPrimary,
+          lastSyncedAt: new Date(),
+        },
+        create: {
+          id: `de_aic_${saved.id}`,
+          wordId: saved.id,
+          source: "aictionary_open",
+          headword: word.text,
+          phoneticIpa: null,
+          audioUrl: null,
+          partOfSpeech,
+          definitionsEn: mergedDefinitionsEn,
+          definitionsZh: mergedDefinitionsZh,
+          senses,
+          examples: senses.flatMap((sense) => sense.examples),
+          sourceUrl: "https://github.com/ahpxex/Aictionary",
+          sourceLicense: "See upstream repository license",
+          isPrimary: isAictionaryPrimary,
+        },
+      });
+    }
+
+    if (hasRemix) {
+      await prisma.dictionaryEntry.upsert({
+        where: {
+          wordId_source: {
+            wordId: saved.id,
+            source: "remix_webp_ocr",
+          },
+        },
+        update: {
+          headword: word.text,
+          partOfSpeech,
+          definitionsEn: mergedDefinitionsEn,
+          definitionsZh: mergedDefinitionsZh,
+          senses,
+          examples: [],
+          sourceUrl: "https://github.com/SteveSuv/remix-words-funny",
+          sourceLicense: "See upstream repository license",
+          isPrimary: isRemixPrimary,
+          lastSyncedAt: new Date(),
+        },
+        create: {
+          id: `de_rmx_${saved.id}`,
+          wordId: saved.id,
+          source: "remix_webp_ocr",
+          headword: word.text,
+          phoneticIpa: null,
+          audioUrl: null,
+          partOfSpeech,
+          definitionsEn: mergedDefinitionsEn,
+          definitionsZh: mergedDefinitionsZh,
+          senses,
+          examples: [],
+          sourceUrl: "https://github.com/SteveSuv/remix-words-funny",
+          sourceLicense: "See upstream repository license",
+          isPrimary: isRemixPrimary,
+        },
+      });
+    }
   }
 
   for (const book of manifest) {

@@ -66,12 +66,8 @@
   },
   "GenerateForm": {
     "title": "Generation Settings",
-    "advanced": "Advanced options",
-    "hideAdvanced": "Hide advanced options",
-    "showAdvanced": "Show advanced options",
     "fields": {
       "wordbook": "Wordbook",
-      "wordbookRawId": "Wordbook ID (debug)",
       "n": "Number of target words",
       "level": "Difficulty (CEFR)",
       "strategy": "Picking strategy",
@@ -169,6 +165,8 @@
       "partOfSpeech": "Part of speech",
       "definitionZh": "Chinese definition",
       "definitionEn": "English definition",
+      "sensesTitle": "Sense groups",
+      "partOfSpeechGroup": "Part of speech: {pos}",
       "fallbackPhonetic": "Phonetic coming soon",
       "fallbackPartOfSpeech": "Part of speech coming soon",
       "fallbackDefinitionZh": "Chinese definition coming soon",
@@ -183,6 +181,8 @@
       "source": {
         "kaikki_open": "Offline open dictionary (Kaikki/Wiktionary)",
         "dictionaryapi_free": "dictionaryapi.dev free service",
+        "aictionary_open": "Aictionary open dictionary",
+        "remix_webp_ocr": "Remix webp OCR source",
         "oxford_licensed": "Oxford licensed dictionary",
         "cambridge_licensed": "Cambridge licensed dictionary"
       }
@@ -277,6 +277,8 @@
     "fallbackDefinitionEn": "Definition coming soon",
     "definitionZh": "Chinese definition",
     "definitionEn": "English definition",
+    "sensesTitle": "Sense groups",
+    "partOfSpeechGroup": "Part of speech: {pos}",
     "audioUnsupported": "Audio playback is not supported in this browser.",
     "sourceLabel": "Source: {source}",
     "updatedLabel": "Synced at: {time}",
@@ -290,6 +292,8 @@
     "source": {
       "kaikki_open": "Offline open dictionary (Kaikki/Wiktionary)",
       "dictionaryapi_free": "dictionaryapi.dev free service",
+      "aictionary_open": "Aictionary open dictionary",
+      "remix_webp_ocr": "Remix webp OCR source",
       "oxford_licensed": "Oxford licensed dictionary",
       "cambridge_licensed": "Cambridge licensed dictionary"
     }

@@ -31,7 +31,19 @@ type DictionaryApiEntry = {
   partOfSpeech: string | null;
   definitionsEn: string[];
   definitionsZh: string[];
-  source: "kaikki_open" | "dictionaryapi_free" | "oxford_licensed" | "cambridge_licensed";
+  senses: Array<{
+    partOfSpeech: string | null;
+    definitionsEn: string[];
+    definitionsZh: string[];
+    examples: string[];
+  }>;
+  source:
+    | "kaikki_open"
+    | "dictionaryapi_free"
+    | "aictionary_open"
+    | "remix_webp_ocr"
+    | "oxford_licensed"
+    | "cambridge_licensed";
   sourceUrl: string | null;
   sourceLicense: string | null;
   sourceUpdatedAt: string | null;
@@ -112,6 +124,7 @@ export function StoryLearningPanel({ storyId, words, paragraphs }: Props) {
       partOfSpeech: entry?.partOfSpeech ?? null,
       definitionsZh: entry?.definitionsZh ?? [],
       definitionsEn: entry?.definitionsEn ?? [],
+      senses: entry?.senses ?? [],
       source: entry?.source ?? null,
       sourceUrl: entry?.sourceUrl ?? null,
       sourceLicense: entry?.sourceLicense ?? null,

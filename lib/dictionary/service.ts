@@ -13,15 +13,31 @@ type WordRow = {
   definitionZh: string | null;
 };
 
+type DictionarySourceName =
+  | "kaikki_open"
+  | "dictionaryapi_free"
+  | "aictionary_open"
+  | "remix_webp_ocr"
+  | "oxford_licensed"
+  | "cambridge_licensed";
+
+type DictionarySenseView = {
+  partOfSpeech: string | null;
+  definitionsEn: string[];
+  definitionsZh: string[];
+  examples: string[];
+};
+
 type DictionaryEntryRow = {
   id: string;
-  source: "kaikki_open" | "dictionaryapi_free" | "oxford_licensed" | "cambridge_licensed";
+  source: DictionarySourceName;
   headword: string;
   phoneticIpa: string | null;
   audioUrl: string | null;
   partOfSpeech: string | null;
   definitionsEn: unknown;
   definitionsZh: unknown;
+  senses: unknown;
   examples: unknown;
   sourceUrl: string | null;
   sourceLicense: string | null;
@@ -38,17 +54,20 @@ export type DictionaryEntryView = {
   partOfSpeech: string | null;
   definitionsEn: string[];
   definitionsZh: string[];
+  senses: DictionarySenseView[];
   examples: string[];
-  source: "kaikki_open" | "dictionaryapi_free" | "oxford_licensed" | "cambridge_licensed";
+  source: DictionarySourceName;
   sourceUrl: string | null;
   sourceLicense: string | null;
   sourceUpdatedAt: string | null;
   lastSyncedAt: string;
 };
 
-const SOURCE_PRIORITY: Array<DictionaryEntryView["source"]> = [
+const SOURCE_PRIORITY: DictionarySourceName[] = [
   "cambridge_licensed",
   "oxford_licensed",
+  "aictionary_open",
+  "remix_webp_ocr",
   "kaikki_open",
   "dictionaryapi_free",
 ];
@@ -60,6 +79,31 @@ const asStringArray = (value: unknown): string[] => {
   return value.filter((item): item is string => typeof item === "string" && item.trim().length > 0);
 };
 
+const asSenseArray = (value: unknown): DictionarySenseView[] => {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+
+  const senses: DictionarySenseView[] = [];
+
+  for (const item of value) {
+    if (!item || typeof item !== "object") {
+      continue;
+    }
+    const raw = item as Record<string, unknown>;
+    const partOfSpeech =
+      typeof raw.partOfSpeech === "string" && raw.partOfSpeech.trim().length > 0 ? raw.partOfSpeech.trim() : null;
+    senses.push({
+      partOfSpeech,
+      definitionsEn: asStringArray(raw.definitionsEn),
+      definitionsZh: asStringArray(raw.definitionsZh),
+      examples: asStringArray(raw.examples),
+    });
+  }
+
+  return senses.filter((sense) => sense.definitionsEn.length > 0 || sense.definitionsZh.length > 0);
+};
+
 const normalizeWord = (word: string) => word.trim().toLowerCase();
 
 const scoreEntry = (entry: DictionaryEntryRow) => {
@@ -67,9 +111,20 @@ const scoreEntry = (entry: DictionaryEntryRow) => {
   const hasIpa = entry.phoneticIpa ? 1 : 0;
   const hasAudio = entry.audioUrl ? 1 : 0;
   const definitionCount = asStringArray(entry.definitionsEn).length + asStringArray(entry.definitionsZh).length;
+  const senses = asSenseArray(entry.senses);
+  const senseDefinitionCount = senses.reduce(
+    (acc, sense) => acc + sense.definitionsEn.length + sense.definitionsZh.length,
+    0,
+  );
+  const senseGroupCount = senses.length;
   return {
     priority: priority < 0 ? 999 : priority,
-    richness: hasIpa + hasAudio + Math.min(definitionCount, 5),
+    richness:
+      hasIpa +
+      hasAudio +
+      Math.min(definitionCount, 5) +
+      Math.min(senseDefinitionCount, 8) +
+      Math.min(senseGroupCount, 3),
   };
 };
 
@@ -250,6 +305,19 @@ const hydrateWordEntry = async (word: WordRow) => {
 };
 
 const toEntryView = (word: WordRow, entry: DictionaryEntryRow): DictionaryEntryView => {
+  const senses = asSenseArray(entry.senses);
+  const fallbackSense: DictionarySenseView[] =
+    senses.length > 0
+      ? senses
+      : [
+          {
+            partOfSpeech: entry.partOfSpeech,
+            definitionsEn: asStringArray(entry.definitionsEn),
+            definitionsZh: asStringArray(entry.definitionsZh),
+            examples: asStringArray(entry.examples),
+          },
+        ].filter((sense) => sense.definitionsEn.length > 0 || sense.definitionsZh.length > 0);
+
   return {
     word: word.text,
     headword: entry.headword,
@@ -258,6 +326,7 @@ const toEntryView = (word: WordRow, entry: DictionaryEntryRow): DictionaryEntryV
     partOfSpeech: entry.partOfSpeech,
     definitionsEn: asStringArray(entry.definitionsEn),
     definitionsZh: asStringArray(entry.definitionsZh),
+    senses: fallbackSense,
     examples: asStringArray(entry.examples),
     source: entry.source,
     sourceUrl: entry.sourceUrl,

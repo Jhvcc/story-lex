@@ -66,12 +66,8 @@
   },
   "GenerateForm": {
     "title": "生成参数",
-    "advanced": "高级选项",
-    "hideAdvanced": "收起高级选项",
-    "showAdvanced": "显示高级选项",
     "fields": {
       "wordbook": "词书",
-      "wordbookRawId": "词书 ID（开发调试）",
       "n": "抽词数量",
       "level": "难度（CEFR）",
       "strategy": "抽词策略",
@@ -169,6 +165,8 @@
       "partOfSpeech": "词性",
       "definitionZh": "中文释义",
       "definitionEn": "英文释义",
+      "sensesTitle": "词义分组",
+      "partOfSpeechGroup": "词性：{pos}",
       "fallbackPhonetic": "音标补充中",
       "fallbackPartOfSpeech": "词性补充中",
       "fallbackDefinitionZh": "释义补充中",
@@ -183,6 +181,8 @@
       "source": {
         "kaikki_open": "开源离线词典（Kaikki/Wiktionary）",
         "dictionaryapi_free": "dictionaryapi.dev 免费服务",
+        "aictionary_open": "Aictionary 开源词典",
+        "remix_webp_ocr": "Remix webp OCR 词源",
         "oxford_licensed": "Oxford 商业授权词典",
         "cambridge_licensed": "Cambridge 商业授权词典"
       }
@@ -277,6 +277,8 @@
     "fallbackDefinitionEn": "Definition coming soon",
     "definitionZh": "中文释义",
     "definitionEn": "英文释义",
+    "sensesTitle": "词义分组",
+    "partOfSpeechGroup": "词性：{pos}",
     "audioUnsupported": "当前浏览器不支持音频播放。",
     "sourceLabel": "来源：{source}",
     "updatedLabel": "同步时间：{time}",
@@ -290,6 +292,8 @@
     "source": {
       "kaikki_open": "开源离线词典（Kaikki/Wiktionary）",
       "dictionaryapi_free": "dictionaryapi.dev 免费服务",
+      "aictionary_open": "Aictionary 开源词典",
+      "remix_webp_ocr": "Remix webp OCR 词源",
       "oxford_licensed": "Oxford 商业授权词典",
       "cambridge_licensed": "Cambridge 商业授权词典"
     }

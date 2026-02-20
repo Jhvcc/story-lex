@@ -10,7 +10,20 @@ export type DictionaryWord = {
   definitionsEn?: string[];
   definitionsZh?: string[];
   audioUrl?: string | null;
-  source?: "kaikki_open" | "dictionaryapi_free" | "oxford_licensed" | "cambridge_licensed" | null;
+  senses?: Array<{
+    partOfSpeech: string | null;
+    definitionsEn: string[];
+    definitionsZh: string[];
+    examples: string[];
+  }>;
+  source?:
+    | "kaikki_open"
+    | "dictionaryapi_free"
+    | "aictionary_open"
+    | "remix_webp_ocr"
+    | "oxford_licensed"
+    | "cambridge_licensed"
+    | null;
   sourceUrl?: string | null;
   sourceLicense?: string | null;
   sourceUpdatedAt?: string | null;
@@ -30,6 +43,17 @@ export function DictionaryPanel({ word, showClose = false, onClose }: Props) {
     word?.definitionsZh && word.definitionsZh.length > 0 ? word.definitionsZh : [t("dictionary.fallbackDefinitionZh")];
   const enDefinitions =
     word?.definitionsEn && word.definitionsEn.length > 0 ? word.definitionsEn : [t("dictionary.fallbackDefinitionEn")];
+  const senses =
+    word?.senses && word.senses.length > 0
+      ? word.senses
+      : [
+          {
+            partOfSpeech: word?.partOfSpeech ?? null,
+            definitionsZh: zhDefinitions,
+            definitionsEn: enDefinitions,
+            examples: [],
+          },
+        ];
 
   if (!word) {
     return (
@@ -76,21 +100,38 @@ export function DictionaryPanel({ word, showClose = false, onClose }: Props) {
         </div>
 
         <div>
-          <p className="mb-1 text-xs font-medium text-zinc-700">{t("dictionary.definitionZh")}</p>
-          <ul className="list-disc space-y-1 pl-5 text-zinc-800">
-            {zhDefinitions.map((item, index) => (
-              <li key={`zh-${word.wordId}-${index}`}>{item}</li>
+          <p className="mb-2 text-xs font-medium text-zinc-700">{t("dictionary.sensesTitle")}</p>
+          <div className="space-y-3">
+            {senses.map((sense, senseIndex) => (
+              <section key={`${word.wordId}-sense-${senseIndex}`} className="rounded border border-zinc-100 bg-zinc-50 p-3">
+                <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-zinc-700">
+                  {t("dictionary.partOfSpeechGroup", {
+                    pos: sense.partOfSpeech?.trim() || t("dictionary.fallbackPartOfSpeech"),
+                  })}
+                </p>
+                <div>
+                  <p className="mb-1 text-xs font-medium text-zinc-700">{t("dictionary.definitionZh")}</p>
+                  <ul className="list-disc space-y-1 pl-5 text-zinc-800">
+                    {(sense.definitionsZh.length > 0 ? sense.definitionsZh : [t("dictionary.fallbackDefinitionZh")]).map(
+                      (item, index) => (
+                        <li key={`zh-${word.wordId}-${senseIndex}-${index}`}>{item}</li>
+                      ),
+                    )}
+                  </ul>
+                </div>
+                <div className="mt-2">
+                  <p className="mb-1 text-xs font-medium text-zinc-700">{t("dictionary.definitionEn")}</p>
+                  <ul className="list-disc space-y-1 pl-5 text-zinc-800">
+                    {(sense.definitionsEn.length > 0 ? sense.definitionsEn : [t("dictionary.fallbackDefinitionEn")]).map(
+                      (item, index) => (
+                        <li key={`en-${word.wordId}-${senseIndex}-${index}`}>{item}</li>
+                      ),
+                    )}
+                  </ul>
+                </div>
+              </section>
             ))}
-          </ul>
-        </div>
-
-        <div>
-          <p className="mb-1 text-xs font-medium text-zinc-700">{t("dictionary.definitionEn")}</p>
-          <ul className="list-disc space-y-1 pl-5 text-zinc-800">
-            {enDefinitions.map((item, index) => (
-              <li key={`en-${word.wordId}-${index}`}>{item}</li>
-            ))}
-          </ul>
+          </div>
         </div>
 
         {sourceLabel ? (

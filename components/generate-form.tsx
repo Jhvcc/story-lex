@@ -66,7 +66,6 @@ export function GenerateForm() {
   const [strategy, setStrategy] = useState<(typeof strategyOptions)[number]>("weak_first");
   const [length, setLength] = useState<(typeof lengthOptions)[number]>("medium");
   const [loading, setLoading] = useState(false);
-  const [showAdvanced, setShowAdvanced] = useState(false);
   const [stage, setStage] = useState<GenerateStage>("idle");
   const [elapsedSec, setElapsedSec] = useState(0);
   const [result, setResult] = useState<GenerateResponse | null>(null);
@@ -319,22 +318,6 @@ export function GenerateForm() {
               ))}
             </select>
           </div>
-        </div>
-
-        <div className="rounded-md border border-zinc-200 bg-zinc-50 p-3 text-xs text-zinc-800">
-          <button type="button" className="font-medium underline" onClick={() => setShowAdvanced((prev) => !prev)}>
-            {showAdvanced ? t("hideAdvanced") : t("showAdvanced")}
-          </button>
-          {showAdvanced ? (
-            <div className="mt-2">
-              <label className="mb-1 block text-sm font-medium text-zinc-700">{t("fields.wordbookRawId")}</label>
-              <input
-                value={wordbookId}
-                onChange={(event) => setWordbookId(event.target.value)}
-                className="w-full rounded border border-zinc-300 bg-white px-3 py-2 text-sm"
-              />
-            </div>
-          ) : null}
         </div>
 
         <button

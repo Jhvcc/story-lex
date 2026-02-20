@@ -2,7 +2,7 @@
   {
     "id": "wb_oxford_3000",
     "name": "Oxford 3000",
-    "description": "Oxford core vocabulary list (replace with official file as needed).",
+    "description": "External-source mapped bucket (Aictionary + Remix OCR, approximate Oxford-level range).",
     "file": "oxford_3000.txt",
     "isSystem": true,
     "defaultLevel": "B1",
@@ -11,7 +11,7 @@
   {
     "id": "wb_toefl_core",
     "name": "TOEFL Vocabulary",
-    "description": "TOEFL preparation vocabulary set.",
+    "description": "External-source mapped bucket (Aictionary + Remix OCR, approximate TOEFL-level range).",
     "file": "toefl.txt",
     "isSystem": true,
     "defaultLevel": "B2",
@@ -20,7 +20,7 @@
   {
     "id": "wb_ielts_core",
     "name": "IELTS Vocabulary",
-    "description": "IELTS preparation vocabulary set.",
+    "description": "External-source mapped bucket (Aictionary + Remix OCR, approximate IELTS-level range).",
     "file": "ielts.txt",
     "isSystem": true,
     "defaultLevel": "B2",
@@ -29,7 +29,7 @@
   {
     "id": "wb_cet4_core",
     "name": "CET-4 Vocabulary",
-    "description": "College English Test Band 4 vocabulary.",
+    "description": "External-source mapped bucket (Aictionary + Remix OCR, approximate CET-4 range).",
     "file": "cet4.txt",
     "isSystem": true,
     "defaultLevel": "B1",
@@ -38,7 +38,7 @@
   {
     "id": "wb_cet6_core",
     "name": "CET-6 Vocabulary",
-    "description": "College English Test Band 6 vocabulary.",
+    "description": "External-source mapped bucket (Aictionary + Remix OCR, approximate CET-6 range).",
     "file": "cet6.txt",
     "isSystem": true,
     "defaultLevel": "B2",
@@ -47,7 +47,7 @@
   {
     "id": "wb_kaoyan_core",
     "name": "Kaoyan Vocabulary",
-    "description": "Graduate entrance exam vocabulary.",
+    "description": "External-source mapped bucket (Aictionary + Remix OCR, approximate Kaoyan range).",
     "file": "kaoyan.txt",
     "isSystem": true,
     "defaultLevel": "B2",
@@ -56,7 +56,7 @@
   {
     "id": "wb_gaokao_core",
     "name": "Gaokao Vocabulary",
-    "description": "National college entrance exam vocabulary.",
+    "description": "External-source mapped bucket (Aictionary + Remix OCR, approximate Gaokao range).",
     "file": "gaokao.txt",
     "isSystem": true,
     "defaultLevel": "B1",

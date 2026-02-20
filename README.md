@@ -31,10 +31,12 @@ Current system ships with 7 built-in wordbooks:
 - `wb_kaoyan_core` (Kaoyan)
 - `wb_gaokao_core` (Gaokao)
 
-Wordbook source files are loaded from:
+Wordbook files are generated from external source snapshots and loaded from:
 
 - `data/wordbooks/manifest.json`
 - `data/wordbooks/*.txt`
+- `data/sources/vendor/manifest.json`
+- `data/sources/normalized/merged_lexicon.json` (build output)
 
 Text file format is line-based:
 
@@ -43,7 +45,37 @@ word
 word|lemma|level|pos|definitionZh|definitionEn
 ```
 
-Only `word` is required. You can replace the bundled files with official lists and rerun seed.
+Only `word` is required for manual files, but the recommended flow is vendor snapshot -> scripts -> generated txt files.
+
+## External Source Pipeline
+
+This phase uses two local snapshots:
+
+- `remix-words-funny` webp images for OCR word extraction
+- `Aictionary` JSON entries for dictionary senses/definitions
+
+Place snapshots in:
+
+- `data/sources/vendor/remix-words-funny/webp/`
+- `data/sources/vendor/aictionary/dictionary/`
+
+Then run:
+
+```bash
+pnpm words:all
+pnpm prisma:seed
+```
+
+Script output:
+
+- `data/sources/normalized/remix_ocr_words.json`
+- `data/sources/normalized/merged_lexicon.json`
+- regenerated `data/wordbooks/*.txt`
+
+Notes:
+
+- OCR relies on local `tesseract` (`OCR_TESSERACT_BIN`) and optional `sips` preprocess on macOS.
+- If `tesseract` is unavailable, extractor falls back to filename-based token extraction with warning.
 
 ## API Endpoints
 
@@ -111,8 +143,8 @@ pnpm prisma:seed
 
 To use your official wordbook files:
 
-1. Replace files under `data/wordbooks/*.txt`
-2. Optionally update `data/wordbooks/manifest.json`
+1. Place vendor snapshots under `data/sources/vendor/*`
+2. Run `pnpm words:all`
 3. Run `pnpm prisma:seed` again
 
 4. Start app:
