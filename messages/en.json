@@ -8,6 +8,19 @@
     "zh": "中文",
     "en": "English"
   },
+  "Layout": {
+    "mobileMenu": {
+      "title": "Menu",
+      "open": "Open menu",
+      "close": "Close menu",
+      "dictionary": "Dictionary",
+      "login": "Login",
+      "admin": "Invites",
+      "logout": "Logout",
+      "signingOut": "Signing out...",
+      "anonymous": "Anonymous"
+    }
+  },
   "Common": {
     "backHome": "Back to home",
     "open": "Open",
@@ -179,6 +192,10 @@
       "remember": "Remembered (5)",
       "vague": "Vague (3)",
       "forget": "Forgotten (1)",
+      "quickRemember": "Remember",
+      "quickVague": "Vague",
+      "quickForget": "Forget",
+      "summary": "Rated {done}/{total} · Remember {remember} · Vague {vague} · Forget {forget}",
       "submit": "Submit learning result",
       "submitting": "Submitting...",
       "success": "Submitted. {count} words are due today.",
@@ -186,6 +203,9 @@
     },
     "feedback": {
       "title": "Story feedback",
+      "collapsedHint": "Optional section. Collapsed by default so you can focus on reading and scoring.",
+      "open": "Expand",
+      "close": "Collapse",
       "difficulty": "Difficulty",
       "naturalness": "Naturalness",
       "interest": "Interest",

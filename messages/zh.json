@@ -8,6 +8,19 @@
     "zh": "中文",
     "en": "English"
   },
+  "Layout": {
+    "mobileMenu": {
+      "title": "菜单",
+      "open": "打开菜单",
+      "close": "关闭菜单",
+      "dictionary": "词典",
+      "login": "登录",
+      "admin": "邀请管理",
+      "logout": "退出",
+      "signingOut": "退出中...",
+      "anonymous": "匿名用户"
+    }
+  },
   "Common": {
     "backHome": "返回首页",
     "open": "打开",
@@ -179,6 +192,10 @@
       "remember": "记住 (5)",
       "vague": "模糊 (3)",
       "forget": "忘记 (1)",
+      "quickRemember": "记住",
+      "quickVague": "模糊",
+      "quickForget": "忘记",
+      "summary": "已评分 {done}/{total} · 记住 {remember} · 模糊 {vague} · 忘记 {forget}",
       "submit": "提交学习结果",
       "submitting": "提交中...",
       "success": "提交成功，今日待复习 {count} 个词。",
@@ -186,6 +203,9 @@
     },
     "feedback": {
       "title": "故事体验反馈",
+      "collapsedHint": "选填项，默认收起，不影响学习提交流程。",
+      "open": "展开",
+      "close": "收起",
       "difficulty": "难度",
       "naturalness": "自然度",
       "interest": "趣味性",

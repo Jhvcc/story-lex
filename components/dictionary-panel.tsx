@@ -7,8 +7,8 @@ export type DictionaryWord = {
   text: string;
   phoneticIpa?: string | null;
   partOfSpeech?: string | null;
-  definitionEn?: string | null;
-  definitionZh?: string | null;
+  definitionsEn?: string[];
+  definitionsZh?: string[];
   audioUrl?: string | null;
   source?: "kaikki_open" | "dictionaryapi_free" | "oxford_licensed" | "cambridge_licensed" | null;
   sourceUrl?: string | null;
@@ -26,6 +26,10 @@ type Props = {
 export function DictionaryPanel({ word, showClose = false, onClose }: Props) {
   const t = useTranslations("StoryPanel");
   const sourceLabel = word?.source ? t(`dictionary.source.${word.source}`) : null;
+  const zhDefinitions =
+    word?.definitionsZh && word.definitionsZh.length > 0 ? word.definitionsZh : [t("dictionary.fallbackDefinitionZh")];
+  const enDefinitions =
+    word?.definitionsEn && word.definitionsEn.length > 0 ? word.definitionsEn : [t("dictionary.fallbackDefinitionEn")];
 
   if (!word) {
     return (
@@ -73,12 +77,20 @@ export function DictionaryPanel({ word, showClose = false, onClose }: Props) {
 
         <div>
           <p className="mb-1 text-xs font-medium text-zinc-700">{t("dictionary.definitionZh")}</p>
-          <p className="text-zinc-800">{word.definitionZh?.trim() || t("dictionary.fallbackDefinitionZh")}</p>
+          <ul className="list-disc space-y-1 pl-5 text-zinc-800">
+            {zhDefinitions.map((item, index) => (
+              <li key={`zh-${word.wordId}-${index}`}>{item}</li>
+            ))}
+          </ul>
         </div>
 
         <div>
           <p className="mb-1 text-xs font-medium text-zinc-700">{t("dictionary.definitionEn")}</p>
-          <p className="text-zinc-800">{word.definitionEn?.trim() || t("dictionary.fallbackDefinitionEn")}</p>
+          <ul className="list-disc space-y-1 pl-5 text-zinc-800">
+            {enDefinitions.map((item, index) => (
+              <li key={`en-${word.wordId}-${index}`}>{item}</li>
+            ))}
+          </ul>
         </div>
 
         {sourceLabel ? (

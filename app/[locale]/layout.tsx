@@ -5,6 +5,7 @@ import { getMessages } from "next-intl/server";
 import { notFound } from "next/navigation";
 
 import { LanguageSwitcher } from "@/components/language-switcher";
+import { MobileNavSheet } from "@/components/mobile-nav-sheet";
 import { UserNav } from "@/components/user-nav";
 import { Link } from "@/i18n/navigation";
 import { routing } from "@/i18n/routing";
@@ -24,26 +25,27 @@ export default async function LocaleLayout({ children, params }: Props) {
 
   const messages = await getMessages();
   const user = await getOptionalServerUser();
+  const navUser = user
+    ? {
+        email: user.email,
+        role: user.role,
+      }
+    : null;
 
   return (
     <NextIntlClientProvider locale={locale} messages={messages}>
       <div className="min-h-screen bg-zinc-50">
-        <header className="mx-auto flex w-full max-w-5xl items-center justify-between px-6 py-4">
+        <header className="mx-auto flex w-full max-w-6xl items-center justify-between border-b border-zinc-200 bg-zinc-50 px-4 py-3 sm:px-6 sm:py-4">
           <Link href="/" className="text-sm font-semibold text-zinc-700">
             StoryLex
           </Link>
-          <div className="flex items-center gap-3">
+          <div className="hidden items-center gap-3 lg:flex">
             <LanguageSwitcher />
-            <UserNav
-              user={
-                user
-                  ? {
-                      email: user.email,
-                      role: user.role,
-                    }
-                  : null
-              }
-            />
+            <UserNav user={navUser} />
+          </div>
+          <div className="flex items-center gap-2 lg:hidden">
+            <LanguageSwitcher compact />
+            <MobileNavSheet user={navUser} />
           </div>
         </header>
         {children}

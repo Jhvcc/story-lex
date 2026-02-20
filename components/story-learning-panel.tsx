@@ -60,6 +60,7 @@ export function StoryLearningPanel({ storyId, words, paragraphs }: Props) {
   const [comment, setComment] = useState("");
   const [mobileDictionaryOpen, setMobileDictionaryOpen] = useState(false);
   const [dictionaryLoading, setDictionaryLoading] = useState(false);
+  const [feedbackExpanded, setFeedbackExpanded] = useState(false);
 
   const [entryState, setEntryState] = useState<DictionaryEntryState>({
     activeWordId: words[0]?.wordId ?? null,
@@ -109,8 +110,8 @@ export function StoryLearningPanel({ storyId, words, paragraphs }: Props) {
       phoneticIpa: entry?.phoneticIpa ?? null,
       audioUrl: entry?.audioUrl ?? null,
       partOfSpeech: entry?.partOfSpeech ?? null,
-      definitionZh: entry?.definitionsZh?.[0] ?? null,
-      definitionEn: entry?.definitionsEn?.[0] ?? null,
+      definitionsZh: entry?.definitionsZh ?? [],
+      definitionsEn: entry?.definitionsEn ?? [],
       source: entry?.source ?? null,
       sourceUrl: entry?.sourceUrl ?? null,
       sourceLicense: entry?.sourceLicense ?? null,
@@ -169,6 +170,18 @@ export function StoryLearningPanel({ storyId, words, paragraphs }: Props) {
       })),
     [wordScores, words],
   );
+
+  const scoreSummary = useMemo(() => {
+    return mappedScores.reduce(
+      (acc, item) => {
+        if (item.score === 5) acc.remember += 1;
+        if (item.score === 3) acc.vague += 1;
+        if (item.score === 1) acc.forget += 1;
+        return acc;
+      },
+      { remember: 0, vague: 0, forget: 0 },
+    );
+  }, [mappedScores]);
 
   const selectWord = (wordId: string, source: DictionaryEntryState["source"], openMobile = false) => {
     setEntryState({ activeWordId: wordId, source });
@@ -242,7 +255,7 @@ export function StoryLearningPanel({ storyId, words, paragraphs }: Props) {
 
   return (
     <>
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="space-y-8">
           <section className="space-y-3">
             <button
@@ -262,8 +275,8 @@ export function StoryLearningPanel({ storyId, words, paragraphs }: Props) {
                 );
 
                 return (
-                  <article key={index} className="rounded-lg border border-zinc-200 bg-white p-4 shadow-sm">
-                    <p className="text-sm leading-7 text-zinc-900">
+                  <article key={index} className="rounded-lg border border-zinc-200 bg-white p-4 shadow-sm sm:p-5">
+                    <p className="text-base leading-8 text-zinc-900">
                       {splitByWhitespace(paragraph.en).map((token, tokenIndex) => {
                         if (token.trim().length === 0) {
                           return <span key={`${index}-${tokenIndex}`}>{token}</span>;
@@ -292,7 +305,7 @@ export function StoryLearningPanel({ storyId, words, paragraphs }: Props) {
                         );
                       })}
                     </p>
-                    {showZh ? <p className="mt-2 text-sm leading-7 text-zinc-800">{paragraph.zh}</p> : null}
+                    {showZh ? <p className="mt-3 text-base leading-8 text-zinc-800">{paragraph.zh}</p> : null}
                   </article>
                 );
               })}
@@ -300,10 +313,22 @@ export function StoryLearningPanel({ storyId, words, paragraphs }: Props) {
           </section>
 
           <section className="rounded-lg border border-zinc-200 bg-white p-5 shadow-sm">
-            <h2 className="mb-3 text-lg font-semibold">{t("scores.title")}</h2>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-lg font-semibold">{t("scores.title")}</h2>
+              <p className="rounded border border-zinc-200 bg-zinc-50 px-3 py-1 text-xs text-zinc-700">
+                {t("scores.summary", {
+                  done: mappedScores.length,
+                  total: words.length,
+                  remember: scoreSummary.remember,
+                  vague: scoreSummary.vague,
+                  forget: scoreSummary.forget,
+                })}
+              </p>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
               {words.map((word) => {
                 const isActive = entryState.activeWordId === word.wordId;
+                const currentScore = wordScores[word.wordId] ?? 3;
                 return (
                   <div
                     key={word.wordId}
@@ -318,20 +343,32 @@ export function StoryLearningPanel({ storyId, words, paragraphs }: Props) {
                     >
                       {word.text}
                     </button>
-                    <select
-                      value={wordScores[word.wordId] ?? 3}
-                      onChange={(event) =>
-                        setWordScores((prev) => ({
-                          ...prev,
-                          [word.wordId]: Number(event.target.value),
-                        }))
-                      }
-                      className="w-full rounded border border-zinc-300 px-2 py-1"
-                    >
-                      <option value={5}>{t("scores.remember")}</option>
-                      <option value={3}>{t("scores.vague")}</option>
-                      <option value={1}>{t("scores.forget")}</option>
-                    </select>
+                    <div className="grid grid-cols-3 gap-1 rounded border border-zinc-200 bg-zinc-100 p-1">
+                      {[
+                        { score: 5, label: t("scores.quickRemember") },
+                        { score: 3, label: t("scores.quickVague") },
+                        { score: 1, label: t("scores.quickForget") },
+                      ].map((option) => (
+                        <button
+                          key={`${word.wordId}-${option.score}`}
+                          type="button"
+                          aria-pressed={currentScore === option.score}
+                          onClick={() =>
+                            setWordScores((prev) => ({
+                              ...prev,
+                              [word.wordId]: option.score,
+                            }))
+                          }
+                          className={`rounded px-2 py-1 text-xs font-medium transition ${
+                            currentScore === option.score
+                              ? "bg-zinc-900 text-white"
+                              : "bg-white text-zinc-700 hover:bg-zinc-200"
+                          }`}
+                        >
+                          {option.label}
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 );
               })}
@@ -351,64 +388,83 @@ export function StoryLearningPanel({ storyId, words, paragraphs }: Props) {
           </section>
 
           <section className="rounded-lg border border-zinc-200 bg-white p-5 shadow-sm">
-            <h2 className="mb-3 text-lg font-semibold">{t("feedback.title")}</h2>
-            <div className="grid gap-3 sm:grid-cols-3">
-              <label className="text-sm">
-                <span className="mb-1 block">{t("feedback.difficulty")}</span>
-                <input
-                  type="number"
-                  min={1}
-                  max={5}
-                  value={difficultyScore}
-                  onChange={(event) => setDifficultyScore(Number(event.target.value))}
-                  className="w-full rounded border border-zinc-300 px-2 py-1"
-                />
-              </label>
-              <label className="text-sm">
-                <span className="mb-1 block">{t("feedback.naturalness")}</span>
-                <input
-                  type="number"
-                  min={1}
-                  max={5}
-                  value={naturalnessScore}
-                  onChange={(event) => setNaturalnessScore(Number(event.target.value))}
-                  className="w-full rounded border border-zinc-300 px-2 py-1"
-                />
-              </label>
-              <label className="text-sm">
-                <span className="mb-1 block">{t("feedback.interest")}</span>
-                <input
-                  type="number"
-                  min={1}
-                  max={5}
-                  value={interestScore}
-                  onChange={(event) => setInterestScore(Number(event.target.value))}
-                  className="w-full rounded border border-zinc-300 px-2 py-1"
-                />
-              </label>
-            </div>
+            <button
+              type="button"
+              aria-expanded={feedbackExpanded}
+              aria-controls="story-feedback-panel"
+              onClick={() => setFeedbackExpanded((value) => !value)}
+              className="flex w-full items-center justify-between text-left"
+            >
+              <div>
+                <h2 className="text-lg font-semibold">{t("feedback.title")}</h2>
+                <p className="text-sm text-zinc-700">{t("feedback.collapsedHint")}</p>
+              </div>
+              <span className="rounded border border-zinc-300 px-2 py-1 text-xs text-zinc-700">
+                {feedbackExpanded ? t("feedback.close") : t("feedback.open")}
+              </span>
+            </button>
 
-            <label className="mt-3 block text-sm">
-              <span className="mb-1 block">{t("feedback.comment")}</span>
-              <textarea
-                value={comment}
-                onChange={(event) => setComment(event.target.value)}
-                rows={3}
-                className="w-full rounded border border-zinc-300 px-2 py-1"
-              />
-            </label>
+            {feedbackExpanded ? (
+              <div id="story-feedback-panel" className="mt-4 space-y-3">
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <label className="text-sm">
+                    <span className="mb-1 block">{t("feedback.difficulty")}</span>
+                    <input
+                      type="number"
+                      min={1}
+                      max={5}
+                      value={difficultyScore}
+                      onChange={(event) => setDifficultyScore(Number(event.target.value))}
+                      className="w-full rounded border border-zinc-300 px-2 py-1"
+                    />
+                  </label>
+                  <label className="text-sm">
+                    <span className="mb-1 block">{t("feedback.naturalness")}</span>
+                    <input
+                      type="number"
+                      min={1}
+                      max={5}
+                      value={naturalnessScore}
+                      onChange={(event) => setNaturalnessScore(Number(event.target.value))}
+                      className="w-full rounded border border-zinc-300 px-2 py-1"
+                    />
+                  </label>
+                  <label className="text-sm">
+                    <span className="mb-1 block">{t("feedback.interest")}</span>
+                    <input
+                      type="number"
+                      min={1}
+                      max={5}
+                      value={interestScore}
+                      onChange={(event) => setInterestScore(Number(event.target.value))}
+                      className="w-full rounded border border-zinc-300 px-2 py-1"
+                    />
+                  </label>
+                </div>
 
-            <div className="mt-4 flex items-center gap-3">
-              <button
-                type="button"
-                onClick={submitFeedback}
-                disabled={submittingFeedback}
-                className="rounded border border-zinc-300 px-4 py-2 text-sm font-medium disabled:opacity-50"
-              >
-                {submittingFeedback ? t("feedback.submitting") : t("feedback.submit")}
-              </button>
-              {feedbackMessage ? <p className="text-sm text-zinc-800">{feedbackMessage}</p> : null}
-            </div>
+                <label className="block text-sm">
+                  <span className="mb-1 block">{t("feedback.comment")}</span>
+                  <textarea
+                    value={comment}
+                    onChange={(event) => setComment(event.target.value)}
+                    rows={3}
+                    className="w-full rounded border border-zinc-300 px-2 py-1"
+                  />
+                </label>
+
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={submitFeedback}
+                    disabled={submittingFeedback}
+                    className="rounded border border-zinc-300 px-4 py-2 text-sm font-medium disabled:opacity-50"
+                  >
+                    {submittingFeedback ? t("feedback.submitting") : t("feedback.submit")}
+                  </button>
+                  {feedbackMessage ? <p className="text-sm text-zinc-800">{feedbackMessage}</p> : null}
+                </div>
+              </div>
+            ) : null}
           </section>
         </div>
 
