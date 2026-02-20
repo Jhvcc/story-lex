@@ -1,22 +1,34 @@
 "use client";
 
-import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
+import { useTranslations } from "next-intl";
 
-type StoryWord = {
-  wordId: string;
-  text: string;
+import { DictionaryPanel, type DictionaryWord } from "@/components/dictionary-panel";
+import { DictionarySheet } from "@/components/dictionary-sheet";
+
+type DictionaryEntryState = {
+  activeWordId: string | null;
+  source: "paragraph" | "wordlist";
 };
 
 type Paragraph = {
   en: string;
   zh: string;
+  highlightedWords: string[];
 };
 
 type Props = {
   storyId: string;
-  words: StoryWord[];
+  words: DictionaryWord[];
   paragraphs: Paragraph[];
+};
+
+const normalizeWord = (value: string): string => {
+  return value.toLowerCase().replace(/^[^a-z']+|[^a-z']+$/gi, "");
+};
+
+const splitByWhitespace = (value: string): string[] => {
+  return value.split(/(\s+)/);
 };
 
 export function StoryLearningPanel({ storyId, words, paragraphs }: Props) {
@@ -31,6 +43,12 @@ export function StoryLearningPanel({ storyId, words, paragraphs }: Props) {
   const [naturalnessScore, setNaturalnessScore] = useState(4);
   const [interestScore, setInterestScore] = useState(4);
   const [comment, setComment] = useState("");
+  const [mobileDictionaryOpen, setMobileDictionaryOpen] = useState(false);
+
+  const [entryState, setEntryState] = useState<DictionaryEntryState>({
+    activeWordId: words[0]?.wordId ?? null,
+    source: "wordlist",
+  });
 
   const [wordScores, setWordScores] = useState<Record<string, number>>(() => {
     const initial: Record<string, number> = {};
@@ -40,6 +58,28 @@ export function StoryLearningPanel({ storyId, words, paragraphs }: Props) {
     return initial;
   });
 
+  const wordById = useMemo(() => {
+    return new Map(words.map((word) => [word.wordId, word]));
+  }, [words]);
+
+  const wordByText = useMemo(() => {
+    const map = new Map<string, DictionaryWord>();
+    for (const word of words) {
+      const normalized = normalizeWord(word.text);
+      if (normalized && !map.has(normalized)) {
+        map.set(normalized, word);
+      }
+    }
+    return map;
+  }, [words]);
+
+  const activeWord = useMemo(() => {
+    if (!entryState.activeWordId) {
+      return null;
+    }
+    return wordById.get(entryState.activeWordId) ?? null;
+  }, [entryState.activeWordId, wordById]);
+
   const mappedScores = useMemo(
     () =>
       words.map((word) => ({
@@ -48,6 +88,17 @@ export function StoryLearningPanel({ storyId, words, paragraphs }: Props) {
       })),
     [wordScores, words],
   );
+
+  const selectWord = (wordId: string, source: DictionaryEntryState["source"], openMobile = false) => {
+    setEntryState({ activeWordId: wordId, source });
+    if (
+      openMobile &&
+      typeof window !== "undefined" &&
+      window.matchMedia("(max-width: 1023px)").matches
+    ) {
+      setMobileDictionaryOpen(true);
+    }
+  };
 
   const submitLearning = async () => {
     setSubmittingLearn(true);
@@ -109,83 +160,187 @@ export function StoryLearningPanel({ storyId, words, paragraphs }: Props) {
   };
 
   return (
-    <div className="space-y-8">
-      <section className="space-y-3">
-        <button type="button" onClick={() => setShowZh((value) => !value)} className="rounded border border-zinc-300 px-3 py-2 text-sm font-medium">
-          {showZh ? t("toggleZhHide") : t("toggleZhShow")}
-        </button>
+    <>
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="space-y-8">
+          <section className="space-y-3">
+            <button
+              type="button"
+              onClick={() => setShowZh((value) => !value)}
+              className="rounded border border-zinc-300 px-3 py-2 text-sm font-medium"
+            >
+              {showZh ? t("toggleZhHide") : t("toggleZhShow")}
+            </button>
 
-        <div className="space-y-3">
-          {paragraphs.map((paragraph, index) => (
-            <article key={index} className="rounded-lg border border-zinc-200 bg-white p-4 shadow-sm">
-              <p className="text-sm leading-7 text-zinc-900">{paragraph.en}</p>
-              {showZh ? <p className="mt-2 text-sm leading-7 text-zinc-600">{paragraph.zh}</p> : null}
-            </article>
-          ))}
-        </div>
-      </section>
+            <div className="space-y-3">
+              {paragraphs.map((paragraph, index) => {
+                const highlightedSet = new Set(
+                  paragraph.highlightedWords
+                    .map((word) => normalizeWord(String(word)))
+                    .filter((word) => word.length > 0),
+                );
 
-      <section className="rounded-lg border border-zinc-200 bg-white p-5 shadow-sm">
-        <h2 className="mb-3 text-lg font-semibold">{t("scores.title")}</h2>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {words.map((word) => (
-            <label key={word.wordId} className="space-y-1 rounded border border-zinc-100 p-3 text-sm">
-              <span className="block font-medium">{word.text}</span>
-              <select
-                value={wordScores[word.wordId] ?? 3}
-                onChange={(event) =>
-                  setWordScores((prev) => ({
-                    ...prev,
-                    [word.wordId]: Number(event.target.value),
-                  }))
-                }
-                className="w-full rounded border border-zinc-300 px-2 py-1"
+                return (
+                  <article key={index} className="rounded-lg border border-zinc-200 bg-white p-4 shadow-sm">
+                    <p className="text-sm leading-7 text-zinc-900">
+                      {splitByWhitespace(paragraph.en).map((token, tokenIndex) => {
+                        if (token.trim().length === 0) {
+                          return <span key={`${index}-${tokenIndex}`}>{token}</span>;
+                        }
+
+                        const normalizedToken = normalizeWord(token);
+                        const matchedWord = wordByText.get(normalizedToken);
+
+                        if (!normalizedToken || !highlightedSet.has(normalizedToken) || !matchedWord) {
+                          return <span key={`${index}-${tokenIndex}`}>{token}</span>;
+                        }
+
+                        const isActive = entryState.activeWordId === matchedWord.wordId;
+
+                        return (
+                          <button
+                            key={`${index}-${tokenIndex}`}
+                            type="button"
+                            onClick={() => selectWord(matchedWord.wordId, "paragraph", true)}
+                            className={`inline rounded px-0.5 font-medium underline decoration-1 underline-offset-4 ${
+                              isActive ? "bg-zinc-900 text-white" : "text-zinc-900 hover:bg-zinc-100"
+                            }`}
+                          >
+                            {token}
+                          </button>
+                        );
+                      })}
+                    </p>
+                    {showZh ? <p className="mt-2 text-sm leading-7 text-zinc-600">{paragraph.zh}</p> : null}
+                  </article>
+                );
+              })}
+            </div>
+          </section>
+
+          <section className="rounded-lg border border-zinc-200 bg-white p-5 shadow-sm">
+            <h2 className="mb-3 text-lg font-semibold">{t("scores.title")}</h2>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {words.map((word) => {
+                const isActive = entryState.activeWordId === word.wordId;
+                return (
+                  <div
+                    key={word.wordId}
+                    className={`space-y-2 rounded border p-3 text-sm ${
+                      isActive ? "border-zinc-900 bg-zinc-50" : "border-zinc-100"
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => selectWord(word.wordId, "wordlist", true)}
+                      className="text-left font-medium text-zinc-900 underline decoration-1 underline-offset-4"
+                    >
+                      {word.text}
+                    </button>
+                    <select
+                      value={wordScores[word.wordId] ?? 3}
+                      onChange={(event) =>
+                        setWordScores((prev) => ({
+                          ...prev,
+                          [word.wordId]: Number(event.target.value),
+                        }))
+                      }
+                      className="w-full rounded border border-zinc-300 px-2 py-1"
+                    >
+                      <option value={5}>{t("scores.remember")}</option>
+                      <option value={3}>{t("scores.vague")}</option>
+                      <option value={1}>{t("scores.forget")}</option>
+                    </select>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="mt-4 flex items-center gap-3">
+              <button
+                type="button"
+                onClick={submitLearning}
+                disabled={submittingLearn}
+                className="rounded bg-zinc-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
               >
-                <option value={5}>{t("scores.remember")}</option>
-                <option value={3}>{t("scores.vague")}</option>
-                <option value={1}>{t("scores.forget")}</option>
-              </select>
+                {submittingLearn ? t("scores.submitting") : t("scores.submit")}
+              </button>
+              {learnMessage ? <p className="text-sm text-zinc-600">{learnMessage}</p> : null}
+            </div>
+          </section>
+
+          <section className="rounded-lg border border-zinc-200 bg-white p-5 shadow-sm">
+            <h2 className="mb-3 text-lg font-semibold">{t("feedback.title")}</h2>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <label className="text-sm">
+                <span className="mb-1 block">{t("feedback.difficulty")}</span>
+                <input
+                  type="number"
+                  min={1}
+                  max={5}
+                  value={difficultyScore}
+                  onChange={(event) => setDifficultyScore(Number(event.target.value))}
+                  className="w-full rounded border border-zinc-300 px-2 py-1"
+                />
+              </label>
+              <label className="text-sm">
+                <span className="mb-1 block">{t("feedback.naturalness")}</span>
+                <input
+                  type="number"
+                  min={1}
+                  max={5}
+                  value={naturalnessScore}
+                  onChange={(event) => setNaturalnessScore(Number(event.target.value))}
+                  className="w-full rounded border border-zinc-300 px-2 py-1"
+                />
+              </label>
+              <label className="text-sm">
+                <span className="mb-1 block">{t("feedback.interest")}</span>
+                <input
+                  type="number"
+                  min={1}
+                  max={5}
+                  value={interestScore}
+                  onChange={(event) => setInterestScore(Number(event.target.value))}
+                  className="w-full rounded border border-zinc-300 px-2 py-1"
+                />
+              </label>
+            </div>
+
+            <label className="mt-3 block text-sm">
+              <span className="mb-1 block">{t("feedback.comment")}</span>
+              <textarea
+                value={comment}
+                onChange={(event) => setComment(event.target.value)}
+                rows={3}
+                className="w-full rounded border border-zinc-300 px-2 py-1"
+              />
             </label>
-          ))}
+
+            <div className="mt-4 flex items-center gap-3">
+              <button
+                type="button"
+                onClick={submitFeedback}
+                disabled={submittingFeedback}
+                className="rounded border border-zinc-300 px-4 py-2 text-sm font-medium disabled:opacity-50"
+              >
+                {submittingFeedback ? t("feedback.submitting") : t("feedback.submit")}
+              </button>
+              {feedbackMessage ? <p className="text-sm text-zinc-600">{feedbackMessage}</p> : null}
+            </div>
+          </section>
         </div>
 
-        <div className="mt-4 flex items-center gap-3">
-          <button type="button" onClick={submitLearning} disabled={submittingLearn} className="rounded bg-zinc-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-50">
-            {submittingLearn ? t("scores.submitting") : t("scores.submit")}
-          </button>
-          {learnMessage ? <p className="text-sm text-zinc-600">{learnMessage}</p> : null}
-        </div>
-      </section>
+        <aside className="sticky top-4 hidden self-start lg:block">
+          <DictionaryPanel word={activeWord} />
+        </aside>
+      </div>
 
-      <section className="rounded-lg border border-zinc-200 bg-white p-5 shadow-sm">
-        <h2 className="mb-3 text-lg font-semibold">{t("feedback.title")}</h2>
-        <div className="grid gap-3 sm:grid-cols-3">
-          <label className="text-sm">
-            <span className="mb-1 block">{t("feedback.difficulty")}</span>
-            <input type="number" min={1} max={5} value={difficultyScore} onChange={(event) => setDifficultyScore(Number(event.target.value))} className="w-full rounded border border-zinc-300 px-2 py-1" />
-          </label>
-          <label className="text-sm">
-            <span className="mb-1 block">{t("feedback.naturalness")}</span>
-            <input type="number" min={1} max={5} value={naturalnessScore} onChange={(event) => setNaturalnessScore(Number(event.target.value))} className="w-full rounded border border-zinc-300 px-2 py-1" />
-          </label>
-          <label className="text-sm">
-            <span className="mb-1 block">{t("feedback.interest")}</span>
-            <input type="number" min={1} max={5} value={interestScore} onChange={(event) => setInterestScore(Number(event.target.value))} className="w-full rounded border border-zinc-300 px-2 py-1" />
-          </label>
-        </div>
-
-        <label className="mt-3 block text-sm">
-          <span className="mb-1 block">{t("feedback.comment")}</span>
-          <textarea value={comment} onChange={(event) => setComment(event.target.value)} rows={3} className="w-full rounded border border-zinc-300 px-2 py-1" />
-        </label>
-
-        <div className="mt-4 flex items-center gap-3">
-          <button type="button" onClick={submitFeedback} disabled={submittingFeedback} className="rounded border border-zinc-300 px-4 py-2 text-sm font-medium disabled:opacity-50">
-            {submittingFeedback ? t("feedback.submitting") : t("feedback.submit")}
-          </button>
-          {feedbackMessage ? <p className="text-sm text-zinc-600">{feedbackMessage}</p> : null}
-        </div>
-      </section>
-    </div>
+      <DictionarySheet
+        open={mobileDictionaryOpen}
+        word={activeWord}
+        onClose={() => setMobileDictionaryOpen(false)}
+      />
+    </>
   );
 }

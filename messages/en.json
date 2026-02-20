@@ -144,6 +144,19 @@
   "StoryPanel": {
     "toggleZhHide": "Hide Chinese",
     "toggleZhShow": "Show Chinese",
+    "dictionary": {
+      "title": "Dictionary",
+      "empty": "Click highlighted words in the story or vocabulary list to view details.",
+      "phonetic": "Phonetic",
+      "partOfSpeech": "Part of speech",
+      "definitionZh": "Chinese definition",
+      "definitionEn": "English definition",
+      "fallbackPhonetic": "Phonetic coming soon",
+      "fallbackPartOfSpeech": "Part of speech coming soon",
+      "fallbackDefinitionZh": "Chinese definition coming soon",
+      "fallbackDefinitionEn": "Definition coming soon",
+      "close": "Close"
+    },
     "scores": {
       "title": "Word-level scoring (SRS)",
       "remember": "Remembered (5)",

@@ -144,6 +144,19 @@
   "StoryPanel": {
     "toggleZhHide": "隐藏中文",
     "toggleZhShow": "显示中文",
+    "dictionary": {
+      "title": "词典卡",
+      "empty": "点击正文高亮词或下方词汇查看词典信息。",
+      "phonetic": "音标",
+      "partOfSpeech": "词性",
+      "definitionZh": "中文释义",
+      "definitionEn": "英文释义",
+      "fallbackPhonetic": "音标补充中",
+      "fallbackPartOfSpeech": "词性补充中",
+      "fallbackDefinitionZh": "释义补充中",
+      "fallbackDefinitionEn": "Definition coming soon",
+      "close": "关闭"
+    },
     "scores": {
       "title": "逐词评分（SRS）",
       "remember": "记住 (5)",

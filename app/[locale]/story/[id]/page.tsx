@@ -54,8 +54,27 @@ export default async function StoryPage({ params }: { params: Promise<{ id: stri
 
       <StoryLearningPanel
         storyId={story.id}
-        paragraphs={story.paragraphs.map((paragraph) => ({ en: paragraph.en, zh: paragraph.zh }))}
-        words={story.storyWords.map((item) => ({ wordId: item.wordId, text: item.word.text }))}
+        paragraphs={story.paragraphs.map((paragraph) => ({
+          en: paragraph.en,
+          zh: paragraph.zh,
+          highlightedWords: Array.isArray(paragraph.highlightedWords)
+            ? paragraph.highlightedWords.filter((word): word is string => typeof word === "string")
+            : [],
+        }))}
+        words={story.storyWords.map((item) => {
+          const wordWithPhonetic = item.word as typeof item.word & {
+            phoneticIpa?: string | null;
+          };
+
+          return {
+            wordId: item.wordId,
+            text: item.word.text,
+            phoneticIpa: wordWithPhonetic.phoneticIpa ?? null,
+            partOfSpeech: item.word.partOfSpeech,
+            definitionEn: item.word.definitionEn,
+            definitionZh: item.word.definitionZh,
+          };
+        })}
       />
     </main>
   );

@@ -38,6 +38,7 @@ model Word {
   lemma           String
   level           String
   partOfSpeech    String?
+  phoneticIpa     String?
   frequencyRank   Int?
   definitionEn    String?
   definitionZh    String?
