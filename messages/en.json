@@ -89,7 +89,7 @@
       }
     },
     "wordbook": {
-      "systemFallback": "System wordbook (default)",
+      "systemFallback": "Oxford 3000 (Default)",
       "loadError": "Failed to load wordbooks. Using default wordbook.",
       "empty": "No available wordbooks",
       "noDescription": "No description",

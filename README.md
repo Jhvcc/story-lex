@@ -17,12 +17,38 @@ StoryLex is a contextual vocabulary learning app with a closed loop:
 - Invite-only auth with magic link sessions
 - Offline-first dictionary with online phonetic/audio fallback
 
+## Built-in Wordbooks
+
+Current system ships with 7 built-in wordbooks:
+
+- `wb_oxford_3000` (Oxford 3000)
+- `wb_toefl_core` (TOEFL)
+- `wb_ielts_core` (IELTS)
+- `wb_cet4_core` (CET-4)
+- `wb_cet6_core` (CET-6)
+- `wb_kaoyan_core` (Kaoyan)
+- `wb_gaokao_core` (Gaokao)
+
+Wordbook source files are loaded from:
+
+- `data/wordbooks/manifest.json`
+- `data/wordbooks/*.txt`
+
+Text file format is line-based:
+
+```text
+word
+word|lemma|level|pos|definitionZh|definitionEn
+```
+
+Only `word` is required. You can replace the bundled files with official lists and rerun seed.
+
 ## API Endpoints
 
 ### Learning
 - `POST /api/story/generate`
 - `POST /api/learn/submit`
-- `GET /api/review/today?wordbookId=wb_001`
+- `GET /api/review/today?wordbookId=wb_oxford_3000`
 - `GET /api/wordbooks`
 - `POST /api/story/feedback`
 - `GET /api/story/:id/feedback-trace`
@@ -80,6 +106,12 @@ pnpm prisma:migrate
 pnpm prisma:generate
 pnpm prisma:seed
 ```
+
+To use your official wordbook files:
+
+1. Replace files under `data/wordbooks/*.txt`
+2. Optionally update `data/wordbooks/manifest.json`
+3. Run `pnpm prisma:seed` again
 
 4. Start app:
 

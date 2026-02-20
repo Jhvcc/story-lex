@@ -1,494 +1,317 @@
-# agents.md — StoryLex（情境化词汇学习系统）Agent 规范
+# agents.md — StoryLex Agent 规范（当前实现版）
 
-> 目的：将「抽词 → 生成故事 → 学习 → SRS 复习」闭环拆成可实现、可测试、可扩展的 Agent 体系。
-> 适用于：英语学习网站 StoryLex（基于单词书，每次提取 N 个单词生成含中英对照的小故事）。
+> 目的：把 StoryLex 目前已经落地的能力（生成闭环 + 词典 + 邀请制登录）用 Agent 视角统一描述，作为后续迭代基线。
+> 基于代码：Next.js App Router + Prisma + Postgres + 多 Provider LLM + next-intl。
 
 ---
 
-## 0. 总览
+## 0. 当前系统总览
 
-系统由 5 类核心 Agent 组成：
+当前系统由 9 个核心 Agent/服务域组成：
 
-1. **Wordbook Agent**：词书与单词数据管理  
-2. **Picker Agent**：按策略抽取 N 个单词  
-3. **Story Generator Agent**：生成故事（中英对照、单词高亮）  
-4. **Quality Gate Agent**：校验故事是否满足约束（缺词/堆砌/格式）  
-5. **Learning & SRS Agent**：学习记录、评分、间隔重复调度
+1. `Auth & Session Agent`：魔法链接登录、会话签发与校验。
+2. `Admin Invite Agent`：邀请发放、撤销、访问请求审批。
+3. `Wordbook Agent`：词书候选词池构建与 Gate-1。
+4. `Picker Agent`：按策略抽词与 Gate-2。
+5. `Story Generator Agent`：LLM 生成 EN+ZH 故事与 Gate-3。
+6. `Quality Gate Agent`：缺词/格式/分布校验与 Gate-4。
+7. `Learning & SRS Agent`：学习提交、熟练度更新、今日复习。
+8. `Dictionary Agent`：离线词典主数据 + 免费音标音频补全 + 主记录选择。
+9. `Feedback & Trace Agent`：Gate 事件、生成尝试、用户反馈链路追踪。
 
-建议的调用链：
+当前默认调用链（生成故事）：
 
 ```text
-用户请求生成故事
-  ↓
-Wordbook Agent 获取候选词
-  ↓ (Gate-1: 候选池健康度检查)
-Picker Agent 抽取 N 个词
-  ↓ (Gate-2: 抽词分布与策略一致性检查)
-Story Generator Agent 生成故事（EN+ZH）
-  ↓ (Gate-3: 结构与可读性初检)
-Quality Gate Agent 校验（必要时回炉重写）
-  ↓ (Gate-4: 缺词/格式/堆砌硬校验通过)
-保存 Story / Paragraph / Story-Word 关系
-  ↓
-用户学习 → Learning & SRS Agent 更新进度与复习计划
-  ↓
-反馈事件写入（用户反馈 + 系统反馈）→ 下一轮抽词与生成策略调优
+登录态请求 /api/story/generate
+  -> Auth 校验（session required）
+  -> Wordbook Agent（Gate-1）
+  -> Picker Agent（Gate-2）
+  -> Story Generator Agent（Gate-3）
+  -> Quality Gate Agent（Gate-4）
+  -> 不通过时同轮 repair，再次 Gate-3/Gate-4
+  -> 最多 3 次尝试，成功落库或 degraded fallback
+  -> 写入 story_generation_runs + feedback_events
 ```
-
-方向校准原则（新增）：
-- 每个 Gate 都必须有可机读的 `pass/fail` 与失败原因
-- 每次失败都必须有明确动作：`repair`、`regenerate` 或 `fallback`
-- 每次学习会话都记录反馈信号，用于下一轮抽词与生成参数调整
 
 ---
 
-## 1. Wordbook Agent（词书管理）
+## 1. Auth & Session Agent（邀请制登录）
 
 ### 1.1 目标
-- 提供系统词书（MVP：仅内置词书）
-- 支持词书统计、查询、按等级/频率过滤
-- 为抽词提供可控候选池
+- 邀请制登录（默认）+ 魔法链接验证。
+- 创建 30 天会话 cookie（`storylex_session`）。
+- 拦截未登录访问受保护页面和业务 API。
 
-### 1.2 输入
-- `wordbook_id`
-- 过滤条件（可选）：`level`, `frequency_rank_range`, `part_of_speech`
+### 1.2 当前行为
+- `POST /api/auth/request-link`
+  - 已邀请/已激活/管理员邮箱/公开注册开关开启：生成 magic link。
+  - 未受邀：创建或更新 `pending` 用户，并创建 `AccessRequest(pending)`。
+- `GET /api/auth/verify?token=...`
+  - 一次性校验 token，过期或复用会失败。
+  - 成功后激活用户并签发会话 cookie。
+- `POST /api/auth/logout`：撤销会话并清 cookie。
+- `GET /api/auth/session`：返回当前登录态。
 
-### 1.3 输出
-- `Word[]`（候选词列表）
-- 统计信息（可选）：总词数、已掌握/未掌握数等
-
-### 1.4 数据模型（逻辑）
-- `Word`
-- `WordBook`
-- `WordBookWord`
-
-### 1.5 反馈检查点（Gate-1）
-- 检查项：
-  - `candidate_count >= n * 3`（默认阈值，可配置）
-  - 候选池包含三类词（到期/不熟/新词）的至少两类
-  - 词书过滤条件命中率合理（避免过滤后近乎空池）
-- 失败动作：
-  - 放宽过滤条件（先放宽词性，再放宽频率）
-  - 返回 `NO_ENOUGH_CANDIDATES` 并建议用户降低 `n`
-- 输出补充：
-  - `gate1_pass`
-  - `candidate_stats`（各类别数量）
+### 1.3 关键约束
+- magic link 默认 15 分钟有效。
+- session 默认 30 天有效。
+- 邀请默认 7 天有效。
+- `ALLOW_PUBLIC_SIGNUP=false` 时保持邀请制。
 
 ---
 
-## 2. Picker Agent（抽词引擎）
+## 2. Admin Invite Agent（管理员审批）
 
 ### 2.1 目标
-从词书中抽取 N 个单词，兼顾：
-- 复习优先（next_review_date 到期）
-- 不熟练优先（familiarity_score 低）
-- 新词补充（进度未覆盖的词）
+- 管理员创建邀请、撤销邀请。
+- 审批或拒绝访问请求。
 
-### 2.2 输入
-- `user_id`
-- `wordbook_id`
-- `n`：抽词数量
-- `strategy`：抽词策略（MVP：`random` / `weak_first`）
-- 当前日期 `today`
+### 2.2 API
+- `GET/POST /api/admin/invitations`
+- `POST /api/admin/invitations/:id/revoke`
+- `GET /api/admin/access-requests`
+- `POST /api/admin/access-requests/:id/approve`
+- `POST /api/admin/access-requests/:id/reject`
 
-### 2.3 候选池（推荐）
-```text
-candidates =
-  words where next_review_date <= today
-  + words with familiarity_score <= 2
-  + new words
-```
-
-### 2.4 权重公式（推荐）
-```text
-weight =
-  (6 - familiarity_score) * 2
-  + wrong_count
-  + days_since_last_review
-```
-
-### 2.5 抽样方式
-- **加权随机抽样**（Weighted Random Sampling）
-- 避免完全排序导致“永远那几个词”
-
-### 2.6 输出
-- `picked_words: Word[]`（长度 N）
-- `picked_meta`（可选）：各词权重、来源类别（到期/不熟/新词）
-
-### 2.7 反馈检查点（Gate-2）
-- 检查项：
-  - 抽词结果长度是否等于 `n`
-  - 重复词比例是否为 0
-  - `weak_first` 策略下，低熟练词占比是否达到阈值（如 >= 60%）
-- 失败动作：
-  - 重采样（最多 2 次）
-  - 回退 `random` 并打标 `strategy_degraded=true`
-- 输出补充：
-  - `gate2_pass`
-  - `picked_distribution`（到期/不熟/新词占比）
-  - `strategy_used`（可能与请求策略不同）
+### 2.3 权限
+- 全部 admin API 需 `role=admin`，否则返回 `ADMIN_REQUIRED`。
 
 ---
 
-## 3. Story Generator Agent（故事生成）
+## 3. Wordbook Agent（候选池）
 
-### 3.1 目标
-生成包含 N 个目标词的**连贯短故事**，并提供**逐段中文对照**：
-- 每个单词至少出现一次
-- 自然语境，不堆砌
-- 句子清晰适配学习者
-- 3–5 段结构（可配置）
-- 目标词高亮（如 `**word**`）
+### 3.1 输入
+- `userId`, `wordBookId`, `n`, `today`, `level`
 
-### 3.2 输入（最小集合）
-- `level`: A2 / B1 / B2（或自定义）
-- `words`: string[]（目标词列表）
-- `length`: short / medium / long（映射为字数区间）
-- `paragraph_count`: 3–5
-- `style`: neutral（MVP）
+### 3.2 Gate-1（当前实现）
+- 候选池阈值：`candidate_count >= n * 3`。
+- 候选来源：到期词 + 低熟练词 + 新词。
+- 失败返回：`NO_ENOUGH_CANDIDATES`。
 
-### 3.3 输出（结构化）
-- `Story`
-  - `paragraphs[]`: `{ en, zh, highlightedWords[] }`
-  - `word_list`: `words`
-  - `level`, `created_at`
-
-### 3.4 Prompt 模板（第一版：标准）
-```text
-Role:
-You are an English textbook writer.
-
-Task:
-Write a coherent short story for English learners.
-
-Requirements:
-- Level: {{level}}
-- Length: 300-500 words
-- Must naturally include the following words:
-{{word_list}}
-
-Rules:
-1. Each word must appear at least once.
-2. Use natural context.
-3. Do not force unnatural phrasing.
-4. Keep sentences short and clear.
-5. Divide into 3-5 paragraphs.
-6. After each paragraph, provide a fluent Chinese translation.
-
-Format:
-[Paragraph 1 EN]
-[Paragraph 1 ZH]
-
-[Paragraph 2 EN]
-[Paragraph 2 ZH]
-...
-```
-
-### 3.5 约束强化（防堆砌）
-```text
-- Do not list words mechanically.
-- The story must have a clear plot.
-- Words must be distributed naturally across paragraphs.
-- Avoid unnatural textbook-like wording.
-```
-
-### 3.6 反馈检查点（Gate-3）
-- 检查项：
-  - 是否返回 3–5 段
-  - 每段是否都有 EN+ZH
-  - 平均句长是否落在可读范围（例如 8–20 词）
-- 失败动作：
-  - 先执行 `repair`（补齐段落或翻译）
-  - `repair` 失败再 `regenerate`
-- 输出补充：
-  - `gate3_pass`
-  - `generation_meta`：`prompt_version`, `model`, `latency_ms`, `attempt`
-  - `readability_meta`：平均句长、段落数
+### 3.3 输出
+- `candidates`
+- `candidateStats`（`total/dueCount/weakCount/newCount`）
+- `gate1`（`pass/action/issues/metadata`）
 
 ---
 
-## 4. Quality Gate Agent（质量验证与回炉）
+## 4. Picker Agent（抽词）
 
-### 4.1 目标
-对生成结果做“硬校验”，避免上线后质量波动：
-- 目标词是否全部出现（含大小写/词形变化策略）
-- 是否按段落输出 EN+ZH
-- 是否存在明显堆砌（可用启发式规则）
-- 失败则触发：补写 / 重写 / 返工 prompt
+### 4.1 输入
+- `candidates`, `n`, `strategy(random|weak_first)`
 
-### 4.2 输入
-- `target_words`
-- `story_text` 或 `paragraphs[]`
+### 4.2 Gate-2（当前实现）
+- 长度正确、无重复。
+- `weak_first` 最低占比阈值：`0.6`（`GATE2_WEAK_FIRST_MIN_RATIO`）。
+- 失败时重采样，必要时策略降级。
 
 ### 4.3 输出
-- `pass: boolean`
-- `missing_words: string[]`
-- `issues: string[]`
-- `action`: `accept` / `regenerate` / `repair`
-
-### 4.4 校验 Prompt（可选）
-```text
-Task:
-Check if the following story includes all target words.
-
-Input:
-- Target words: {{word_list}}
-- Story: {{story_text}}
-
-Output:
-- Missing words list
-- If missing words exist, regenerate a corrected story.
-```
-
-### 4.5 反馈检查点（Gate-4）
-- 硬校验规则（必须）：
-  - 目标词覆盖率 = 100%
-  - EN/ZH 对照完整
-  - 段落格式合法
-- 软校验规则（建议）：
-  - 堆砌风险分（启发式）低于阈值
-  - 词分布均衡（避免全部集中在首段）
-- 回炉策略：
-  - 首选 `repair`
-  - `repair` 无法满足硬校验则 `regenerate`
-  - 最大尝试次数 `max_attempts=3`，超限触发 `fallback`
-- 输出补充：
-  - `gate4_pass`
-  - `quality_score`
-  - `attempt_count`
-  - `final_action`（`accept` / `fallback`）
+- `pickedWords`
+- `pickedMeta`（词权重与来源）
+- `pickedDistribution`
+- `gate2`
 
 ---
 
-## 5. Learning & SRS Agent（学习闭环 + 间隔重复）
+## 5. Story Generator Agent（生成与结构检查）
 
-### 5.1 目标
-- 记录用户学习行为（故事完成、耗时、点击、填空结果）
-- 更新单词熟练度与复习计划（SRS）
-- 提供“今日复习列表”
+### 5.1 输入
+- `level(A2|B1|B2)`
+- `words[]`
+- `length(short|medium|long)`
+- `paragraphCount`（当前流程固定传 4）
+- `style`（默认 `neutral`）
 
-### 5.2 用户评分映射（MVP）
-| 用户选择 | score |
-|---|---|
-| 记住 | 5 |
-| 模糊 | 3 |
-| 忘记 | 1 |
+### 5.2 Gate-3（当前实现）
+- 段落数 3-5。
+- 每段 EN+ZH 均存在。
+- 平均句长 8-20 词。
 
-### 5.3 SRS（改良 SM-2）更新规则
-核心字段：
-- `ease_factor`（默认 2.5）
-- `interval_days`
-- `next_review_date`
-
-当 `score >= 3`：
-```text
-interval_days = interval_days * ease_factor
-ease_factor = ease_factor + 0.1
-```
-
-当 `score < 3`：
-```text
-interval_days = 1
-ease_factor = max(1.3, ease_factor - 0.2)
-```
-
-下次复习时间：
-```text
-next_review_date = today + interval_days
-```
-
-### 5.4 输出
-- 更新后的 `UserWordProgress[]`
-- `today_review_list`（可选）
-
-### 5.5 学习反馈回流（新增）
-- 用户反馈信号：
-  - 单词评分（记住/模糊/忘记）
-  - 故事反馈（难度、自然度、趣味性）
-  - 学习行为（停留时长、是否完成、是否重复阅读）
-- 系统回流动作：
-  - 下轮抽词动态调整 `weak_first` 权重
-  - 下轮生成动态调整 `level` 与句长
-  - 对“连续低分词”提高复习频率并降级难度
-- 输出补充：
-  - `feedback_applied: boolean`
-  - `policy_adjustments[]`
+### 5.3 Provider
+- `mock` / `zhipu` / `openai`（通过 `LLM_PROVIDER` 选择）。
+- `LLM_TIMEOUT_MS` 下限 30s，超时记 `GENERATION_TIMEOUT`。
 
 ---
 
-## 6. 数据库（逻辑 ER 对应）
+## 6. Quality Gate Agent（硬校验）
 
-> MVP 推荐表：跑通闭环即可。
+### 6.1 校验项（当前实现）
+- 目标词覆盖检查（支持 normalize + 词形扩展）。
+- EN/ZH 对齐完整性。
+- 目标词跨段分布检查。
+- 堆砌风险比率检查（启发式）。
 
-### 6.1 核心表
-- `users`
-- `words`
-- `word_books`
-- `word_book_words`（多对多）
-- `stories`
-- `story_paragraphs`
-- `user_word_progress`（核心）
-- `user_story_records`
-- `story_generation_runs`（每次生成与回炉轨迹）
-- `feedback_events`（各 Gate 的 pass/fail 与原因）
-- `user_story_feedback`（用户对故事质量的主观反馈）
-
-### 6.2 关键字段（UserWordProgress）
-- `familiarity_score`（0–5）
-- `ease_factor`
-- `interval_days`
-- `next_review_date`
-- `wrong_count`
-- `review_count`
-- `last_reviewed_at`
-
-### 6.3 关键字段（新增建议）
-- `story_generation_runs`
-  - `story_id`, `request_id`, `attempt`, `model`, `prompt_version`, `latency_ms`
-  - `gate1_pass`, `gate2_pass`, `gate3_pass`, `gate4_pass`
-  - `final_action`, `error_code`
-- `feedback_events`
-  - `request_id`, `gate_name`, `pass`, `issues`, `action`, `created_at`
-- `user_story_feedback`
-  - `story_id`, `user_id`, `difficulty_score`, `naturalness_score`, `interest_score`, `comment`
+### 6.2 修复策略（当前实现）
+- 每个 attempt 内先跑 Gate-4。
+- 若未通过，触发同轮 `repairStoryDraft`，再跑一次 Gate-3 与 Gate-4。
+- 整体最多 3 次 attempt（`MAX_GENERATION_ATTEMPTS=3`）。
+- 超限后返回 `degraded=true` + fallback（今日复习 + 最近故事）。
 
 ---
 
-## 7. MVP 范围（必须 / 不做）
+## 7. Learning & SRS Agent
 
-### 7.1 MVP 必须包含
-- 系统词书（仅内置）
-- 抽词：随机 + 未掌握优先
-- 故事生成：中英对照 + 高亮
-- 学习记录：熟练度 0–5
-- 基础 SRS：复习调度
-- 故事历史记录
-
-### 7.2 MVP 不做
-- 听力朗读与评分
-- 游戏化（积分/徽章）
-- 多风格主题故事
-- 用户自定义词书（上传/导入）
-- 成就系统 / 社交分享
-
-### 7.3 MVP 成功标准
-- 用户每天可生成故事
-- 可提交掌握情况
-- 系统可生成复习计划与今日复习列表
-
----
-
-## 8. API 合同（建议）
-
-### 8.1 生成故事
-- `POST /api/story/generate`
-```json
-{
-  "wordbookId": "wb_001",
-  "n": 10,
-  "level": "B1",
-  "strategy": "weak_first",
-  "length": "medium"
-}
-```
-
-### 8.2 提交学习结果
+### 7.1 API
 - `POST /api/learn/submit`
-```json
-{
-  "storyId": "st_001",
-  "wordScores": [
-    { "wordId": "w_001", "score": 5 },
-    { "wordId": "w_002", "score": 3 }
-  ],
-  "timeSpentSec": 420,
-  "completed": true
-}
-```
+- `GET /api/review/today?wordbookId=...`
 
-### 8.3 今日复习
-- `GET /api/review/today?wordbookId=wb_001`
+### 7.2 当前规则
+- `score >= 3`：间隔乘 `easeFactor`，`easeFactor + 0.1`。
+- `score < 3`：间隔置 1，`easeFactor - 0.2`（最低 1.3），`wrongCount + 1`。
+- 完成学习后可把故事状态更新为 `learned`。
 
-### 8.4 提交故事体验反馈（新增）
+### 7.3 输出
+- `updatedProgress`
+- `todayReviewList`
+- `feedbackApplied/policyAdjustments`
+
+---
+
+## 8. Dictionary Agent（离线词典 + 补全）
+
+### 8.1 数据策略
+- 主体来源：`kaikki_open`（离线/词表字段兜底）。
+- 补全来源：`dictionaryapi_free`（音标/音频）。
+- 预留：`oxford_licensed`、`cambridge_licensed`。
+
+### 8.2 主词条选择
+- source 优先级：`cambridge > oxford > kaikki > dictionaryapi`。
+- 同优先级按丰富度（音标/音频/释义）与同步时间排序。
+- 每词仅 1 条 `isPrimary=true`。
+
+### 8.3 API
+- `GET /api/dictionary/search?q=&limit=`
+- `GET /api/dictionary/entry?word=`
+- `POST /api/internal/dictionary/sync`（需 `x-sync-secret`）
+
+### 8.4 同步调度
+- GitHub Actions 每日定时调用内部同步接口。
+- 工作流文件：`.github/workflows/dictionary-sync.yml`。
+
+---
+
+## 9. Feedback & Trace Agent
+
+### 9.1 记录内容
+- `FeedbackEvent`：Gate 结果、issue、action、metadata。
+- `StoryGenerationRun`：每次尝试、模型、延迟、gate pass、errorCode。
+- `UserStoryFeedback`：用户难度/自然度/趣味性评分。
+
+### 9.2 查询接口
+- `GET /api/story/:id/feedback-trace`（需故事归属当前用户）。
+
+---
+
+## 10. 数据模型（Prisma 当前）
+
+### 10.1 学习主链
+- `User`, `Word`, `WordBook`, `WordBookWord`
+- `Story`, `StoryParagraph`, `StoryWord`
+- `UserWordProgress`, `UserStoryRecord`, `UserStoryFeedback`
+- `StoryGenerationRun`, `FeedbackEvent`
+
+### 10.2 认证与邀请
+- `Invitation`, `AccessRequest`, `MagicLinkToken`, `AuthSession`
+- `User.role`：`user|admin`
+- `User.status`：`pending|active|blocked`
+
+### 10.3 词典
+- `DictionaryEntry`
+- `DictionarySyncRun`
+
+---
+
+## 11. API 清单（当前代码）
+
+### 11.1 业务
+- `POST /api/story/generate`
+- `POST /api/learn/submit`
+- `GET /api/review/today`
+- `GET /api/wordbooks`
 - `POST /api/story/feedback`
-```json
-{
-  "storyId": "st_001",
-  "difficultyScore": 3,
-  "naturalnessScore": 4,
-  "interestScore": 5,
-  "comment": "故事自然，但有两个词偏难。"
-}
-```
+- `GET /api/story/:id/feedback-trace`
 
-### 8.5 获取一次生成链路反馈（新增，调试/运营）
-- `GET /api/story/:storyId/feedback-trace`
+### 11.2 认证
+- `POST /api/auth/request-link`
+- `GET /api/auth/verify`
+- `POST /api/auth/logout`
+- `GET /api/auth/session`
 
----
+### 11.3 词典
+- `GET /api/dictionary/search`
+- `GET /api/dictionary/entry`
+- `POST /api/internal/dictionary/sync`
 
-## 9. 质量与风控（上线前必须）
+### 11.4 管理
+- `/api/admin/invitations*`
+- `/api/admin/access-requests*`
 
-- **硬校验**：缺词直接回炉
-- **缓存与限流**：故事保存，避免重复生成成本
-- **可观测性**：记录缺词率、回炉次数、完成率
-- **降级策略**：AI 服务不可用时返回“复习列表 + 旧故事”
-- **反馈闭环**：记录 Gate 失败原因与用户体验分，驱动策略自动调优
-
-建议监控阈值（MVP）：
-- `gate4_pass_rate < 95%` 触发报警
-- 平均回炉次数 `> 1.5` 触发 prompt 版本复盘
-- 用户自然度评分均值 `< 3.5/5` 触发生成策略调优
+备注：API 路由不带 locale 前缀，统一使用 `/api/...`。
 
 ---
 
-## 10. 附：页面信息架构（MVP）
+## 12. 前端页面（当前）
 
-- `/` 首页：今日复习 + 生成入口
-- `/generate` 生成页：选择词书、N、难度、策略
-- `/story/:id` 学习页：中英对照、隐藏中文、评分提交
-- `/review` 复习页：今日到期单词列表
-- `/progress` 进度页：掌握度分布、错词统计（可简化）
+- `/{locale}` 首页
+- `/{locale}/generate`
+- `/{locale}/story/:id`
+- `/{locale}/review`
+- `/{locale}/progress`
+- `/{locale}/dictionary`
+- `/{locale}/login`
+- `/{locale}/admin/invites`（管理员）
+
+语言：`zh` / `en`（`next-intl`）。
+
+---
+
+## 13. 错误码（当前实现）
+
+- `INVALID_INPUT`
+- `NO_ENOUGH_CANDIDATES`
+- `PICKER_DISTRIBUTION_FAIL`
+- `GENERATION_TIMEOUT`
+- `QUALITY_GATE_FAIL`
+- `MAX_ATTEMPTS_EXCEEDED`
+- `PROVIDER_UNAVAILABLE`
+- `NOT_FOUND`
+- `INVITE_REQUIRED`
+- `INVITE_EXPIRED`
+- `MAGIC_LINK_INVALID`
+- `MAGIC_LINK_EXPIRED`
+- `SESSION_REQUIRED`
+- `ADMIN_REQUIRED`
+- `DICTIONARY_SYNC_UNAUTHORIZED`
+- `DICTIONARY_ENTRY_NOT_FOUND`
+- `INTERNAL_ERROR`
 
 ---
 
-## 11. 反馈机制（新增，保证每一步方向正确）
+## 14. 运行参数（默认值）
 
-### 11.1 三层反馈闭环
-- 运行时反馈（系统）：4 个 Gate 的自动校验与纠偏
-- 学习态反馈（用户）：学习评分 + 故事体验评分
-- 运营反馈（团队）：日报/周报查看失败分布与质量趋势
-
-### 11.2 单次请求反馈流程
-```text
-请求进入 -> Gate-1 -> Gate-2 -> Gate-3 -> Gate-4
-  -> 成功发布 Story
-  -> 用户学习与打分
-  -> 写入 feedback_events / user_story_feedback
-  -> 策略调优器更新参数（抽词权重、提示词版本、难度映射）
-```
-
-### 11.3 纠偏优先级
-- P0（阻断）：缺词、格式不合法、无中文对照 -> 必须回炉
-- P1（严重）：明显堆砌、可读性差 -> 优先 repair，必要时 regenerate
-- P2（优化）：用户主观评分偏低 -> 进入下一轮策略调优，不阻断发布
-
-### 11.4 反馈驱动的配置更新（MVP）
-- 每日批处理更新：
-  - `weak_first` 权重系数
-  - 不同 `level` 的目标句长区间
-  - Prompt 版本灰度比例
-- 更新原则：
-  - 小步迭代（每天最多调整 10%）
-  - 保留回滚点（上一个稳定参数集）
-  - 新参数先灰度 10%，通过后全量
-
-### 11.5 验收标准（方向正确判据）
-- 过程正确：
-  - 每次生成都有完整 feedback trace
-  - Gate 失败均有明确 action 与 error_code
-- 结果正确：
-  - 缺词率持续下降
-  - 用户完成率与复习回访率逐步提升
-  - 用户自然度评分稳定在目标阈值以上
+- `MAX_GENERATION_ATTEMPTS=3`
+- `GATE1_MIN_CANDIDATE_MULTIPLIER=3`
+- `GATE2_WEAK_FIRST_MIN_RATIO=0.6`
+- `LLM_TIMEOUT_MS>=30000`
+- `MAGIC_LINK_TTL_MIN=15`
+- `SESSION_TTL_DAYS=30`
+- `INVITE_TTL_DAYS=7`
+- `ALLOW_PUBLIC_SIGNUP=false`
 
 ---
+
+## 15. 当前已知边界
+
+1. 魔法链接当前为控制台/页面预览链接，不含 SMTP 发信链路。
+2. 生成流程为同步请求模型调用，未引入异步任务队列。
+3. 商业词典（牛津/剑桥）仅保留 source 与优先级，未接入授权数据。
+4. `SEED_USER_ID` 仅作为少量服务兜底常量，主链路已基于真实会话用户。
+
+---
+
+## 16. 文档维护规则（建议）
+
+1. 每次新增 API 或 Prisma 模型，必须同步更新本文件第 10/11 节。
+2. 每次修改 Gate 规则，必须同步更新第 3-6 节与第 14 节默认参数。
+3. 每次认证策略变化，必须同步更新第 1/2/13 节。
+

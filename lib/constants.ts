@@ -1,5 +1,5 @@
 export const SEED_USER_ID = process.env.SEED_USER_ID ?? "seed_user";
-export const DEFAULT_WORD_BOOK_ID = "wb_001";
+export const DEFAULT_WORD_BOOK_ID = "wb_oxford_3000";
 export const DEFAULT_PROMPT_VERSION = process.env.PROMPT_VERSION ?? "v1";
 
 const parsedTimeoutMs = Number(process.env.LLM_TIMEOUT_MS ?? "30000");

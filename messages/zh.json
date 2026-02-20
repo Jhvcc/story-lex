@@ -89,7 +89,7 @@
       }
     },
     "wordbook": {
-      "systemFallback": "系统词书（默认）",
+      "systemFallback": "Oxford 3000（默认）",
       "loadError": "词书列表加载失败，已使用默认词书。",
       "empty": "暂无可用词书",
       "noDescription": "无额外说明",

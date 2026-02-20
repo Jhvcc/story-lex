@@ -7,6 +7,9 @@ export async function GET(request: NextRequest) {
   try {
     await requireUserFromRequest(request);
     const wordbooks = await prisma.wordBook.findMany({
+      where: {
+        isSystem: true,
+      },
       include: {
         _count: {
           select: {

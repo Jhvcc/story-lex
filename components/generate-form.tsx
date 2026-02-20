@@ -58,8 +58,9 @@ const getProgressPercent = (stage: GenerateStage): number => {
 export function GenerateForm() {
   const t = useTranslations("GenerateForm");
   const common = useTranslations("Common");
+  const fallbackWordbookId = "wb_oxford_3000";
 
-  const [wordbookId, setWordbookId] = useState("wb_001");
+  const [wordbookId, setWordbookId] = useState(fallbackWordbookId);
   const [n, setN] = useState(10);
   const [level, setLevel] = useState<(typeof levelOptions)[number]>("B1");
   const [strategy, setStrategy] = useState<(typeof strategyOptions)[number]>("weak_first");
@@ -103,31 +104,33 @@ export function GenerateForm() {
         if (options.length === 0) {
           setWordbooks([
             {
-              id: "wb_001",
+              id: fallbackWordbookId,
               name: t("wordbook.systemFallback"),
               description: "",
               wordCount: 0,
               isSystem: true,
             },
           ]);
-          setWordbookId("wb_001");
+          setWordbookId(fallbackWordbookId);
           return;
         }
 
         setWordbooks(options);
-        setWordbookId((prev) => (options.some((option) => option.id === prev) ? prev : (options[0]?.id ?? "wb_001")));
+        setWordbookId((prev) =>
+          options.some((option) => option.id === prev) ? prev : (options[0]?.id ?? fallbackWordbookId),
+        );
       } catch {
         setWordbookLoadError(t("wordbook.loadError"));
         setWordbooks([
           {
-            id: "wb_001",
+            id: fallbackWordbookId,
             name: t("wordbook.systemFallback"),
             description: "",
             wordCount: 0,
             isSystem: true,
           },
         ]);
-        setWordbookId("wb_001");
+        setWordbookId(fallbackWordbookId);
       }
     };
 
@@ -244,7 +247,7 @@ export function GenerateForm() {
             onChange={(event) => setWordbookId(event.target.value)}
             className="w-full rounded border border-zinc-300 px-3 py-2"
           >
-            {wordbooks.length === 0 ? <option value="wb_001">{t("wordbook.empty")}</option> : null}
+            {wordbooks.length === 0 ? <option value={fallbackWordbookId}>{t("wordbook.empty")}</option> : null}
             {wordbooks.map((option) => (
               <option key={option.id} value={option.id}>
                 {t("wordbook.optionLabel", {

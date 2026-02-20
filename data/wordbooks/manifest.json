@@ -1,0 +1,65 @@
+[
+  {
+    "id": "wb_oxford_3000",
+    "name": "Oxford 3000",
+    "description": "Oxford core vocabulary list (replace with official file as needed).",
+    "file": "oxford_3000.txt",
+    "isSystem": true,
+    "defaultLevel": "B1",
+    "tag": "oxford"
+  },
+  {
+    "id": "wb_toefl_core",
+    "name": "TOEFL Vocabulary",
+    "description": "TOEFL preparation vocabulary set.",
+    "file": "toefl.txt",
+    "isSystem": true,
+    "defaultLevel": "B2",
+    "tag": "toefl"
+  },
+  {
+    "id": "wb_ielts_core",
+    "name": "IELTS Vocabulary",
+    "description": "IELTS preparation vocabulary set.",
+    "file": "ielts.txt",
+    "isSystem": true,
+    "defaultLevel": "B2",
+    "tag": "ielts"
+  },
+  {
+    "id": "wb_cet4_core",
+    "name": "CET-4 Vocabulary",
+    "description": "College English Test Band 4 vocabulary.",
+    "file": "cet4.txt",
+    "isSystem": true,
+    "defaultLevel": "B1",
+    "tag": "cet4"
+  },
+  {
+    "id": "wb_cet6_core",
+    "name": "CET-6 Vocabulary",
+    "description": "College English Test Band 6 vocabulary.",
+    "file": "cet6.txt",
+    "isSystem": true,
+    "defaultLevel": "B2",
+    "tag": "cet6"
+  },
+  {
+    "id": "wb_kaoyan_core",
+    "name": "Kaoyan Vocabulary",
+    "description": "Graduate entrance exam vocabulary.",
+    "file": "kaoyan.txt",
+    "isSystem": true,
+    "defaultLevel": "B2",
+    "tag": "kaoyan"
+  },
+  {
+    "id": "wb_gaokao_core",
+    "name": "Gaokao Vocabulary",
+    "description": "National college entrance exam vocabulary.",
+    "file": "gaokao.txt",
+    "isSystem": true,
+    "defaultLevel": "B1",
+    "tag": "gaokao"
+  }
+]
