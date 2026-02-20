@@ -1,0 +1,189 @@
+{
+  "Meta": {
+    "title": "StoryLex",
+    "description": "Contextual vocabulary learning with story generation, feedback and SRS review"
+  },
+  "Locale": {
+    "label": "Language",
+    "zh": "中文",
+    "en": "English"
+  },
+  "Common": {
+    "backHome": "Back to home",
+    "open": "Open",
+    "loading": "Loading...",
+    "unknownError": "Unknown error occurred"
+  },
+  "Home": {
+    "title": "StoryLex",
+    "subtitle": "Contextual vocabulary learning: pick words, generate stories, submit learning results and schedule SRS reviews.",
+    "cards": {
+      "generate": {
+        "title": "Generate Story",
+        "description": "Configure settings and generate a bilingual story."
+      },
+      "review": {
+        "title": "Today's Review",
+        "description": "Review due words and prioritize weak items."
+      },
+      "progress": {
+        "title": "Learning Progress",
+        "description": "Track familiarity distribution and high-error words."
+      },
+      "dueToday": "Due Today"
+    },
+    "duePreview": {
+      "title": "Due Words Preview",
+      "empty": "No due words today.",
+      "score": "Familiarity {score}"
+    },
+    "recentStories": {
+      "title": "Recent Stories",
+      "empty": "No stories generated yet.",
+      "continue": "Continue learning"
+    }
+  },
+  "GeneratePage": {
+    "title": "Generate Story",
+    "subtitle": "Wordbook setup, picking strategy, story generation and quality checks in one flow."
+  },
+  "GenerateForm": {
+    "title": "Generation Settings",
+    "advanced": "Advanced options",
+    "hideAdvanced": "Hide advanced options",
+    "showAdvanced": "Show advanced options",
+    "fields": {
+      "wordbook": "Wordbook",
+      "wordbookRawId": "Wordbook ID (debug)",
+      "n": "Number of target words",
+      "level": "Difficulty (CEFR)",
+      "strategy": "Picking strategy",
+      "length": "Story length"
+    },
+    "tooltips": {
+      "wordbook": "Choose the wordbook for this session. Most users do not need to enter raw IDs.",
+      "n": "How many target words to include in one story. Higher values increase complexity.",
+      "level": "CEFR baseline: A2 basic communication, B1 independent daily expression, B2 more complex topics.",
+      "strategy": "Weak-first prioritizes due/weak words. Random samples evenly from candidates.",
+      "length": "Short: 180-260 words, Medium: 280-420 words, Long: 450-650 words.",
+      "safe": "This only changes generation settings for this request and does not impact account security."
+    },
+    "options": {
+      "strategy": {
+        "weak_first": "Weak-first",
+        "random": "Random"
+      },
+      "length": {
+        "short": "Short (180-260 words)",
+        "medium": "Medium (280-420 words)",
+        "long": "Long (450-650 words)"
+      },
+      "level": {
+        "A2": "A2 (Basic communication)",
+        "B1": "B1 (Independent daily expression)",
+        "B2": "B2 (More complex topics)"
+      }
+    },
+    "wordbook": {
+      "systemFallback": "System wordbook (default)",
+      "loadError": "Failed to load wordbooks. Using default wordbook.",
+      "empty": "No available wordbooks",
+      "noDescription": "No description",
+      "optionLabel": "{name} · {count} words · {description}"
+    },
+    "actions": {
+      "submit": "Generate story",
+      "submitting": "Generating...",
+      "retry": "Retry generation"
+    },
+    "progress": {
+      "title": "Generation progress",
+      "eta": "Usually takes 8-30 seconds",
+      "slow": "Model is responding slowly, please wait...",
+      "stages": {
+        "preparing": "Preparing request",
+        "picking": "Picking words",
+        "generating": "Generating story",
+        "gating": "Running quality checks",
+        "saving": "Saving result",
+        "done": "Completed",
+        "fallback": "Fallback returned",
+        "error": "Generation failed"
+      }
+    },
+    "result": {
+      "requestId": "Request ID",
+      "success": "Generation successful",
+      "degraded": "Fallback result returned",
+      "openStory": "Open learning page",
+      "fallbackTitle": "Fallback content",
+      "todayReviewCount": "Due words today: {count}",
+      "recentStoriesCount": "Recent stories: {count}",
+      "attempts": "Attempts: {count}"
+    },
+    "errors": {
+      "GENERATION_TIMEOUT": "Generation timed out. Please retry shortly.",
+      "PROVIDER_UNAVAILABLE": "Model service is temporarily unavailable. Please retry shortly.",
+      "NO_ENOUGH_CANDIDATES": "Not enough candidates. Reduce target count or switch wordbook.",
+      "QUALITY_GATE_FAIL": "Generated content failed quality checks. Please retry.",
+      "MAX_ATTEMPTS_EXCEEDED": "Multiple attempts failed. Please try again later."
+    }
+  },
+  "StoryPage": {
+    "title": "Story {id}",
+    "meta": "Level {level} · Status {status} · Created at {createdAt}",
+    "trace": "View feedback trace (JSON)",
+    "status": {
+      "generated": "Generated",
+      "validated": "Validated",
+      "published": "Published",
+      "learned": "Learned",
+      "fallback": "Fallback"
+    }
+  },
+  "StoryPanel": {
+    "toggleZhHide": "Hide Chinese",
+    "toggleZhShow": "Show Chinese",
+    "scores": {
+      "title": "Word-level scoring (SRS)",
+      "remember": "Remembered (5)",
+      "vague": "Vague (3)",
+      "forget": "Forgotten (1)",
+      "submit": "Submit learning result",
+      "submitting": "Submitting...",
+      "success": "Submitted. {count} words are due today.",
+      "failed": "Submission failed"
+    },
+    "feedback": {
+      "title": "Story feedback",
+      "difficulty": "Difficulty",
+      "naturalness": "Naturalness",
+      "interest": "Interest",
+      "comment": "Comment (optional)",
+      "submit": "Submit feedback",
+      "submitting": "Submitting...",
+      "success": "Feedback saved. Next generation will adapt accordingly.",
+      "failed": "Feedback submission failed"
+    }
+  },
+  "ReviewPage": {
+    "title": "Today's Review",
+    "subtitle": "Due words sorted by familiarity ascending.",
+    "count": "Due words: {count}",
+    "empty": "No due words today.",
+    "item": "Familiarity {score} · Wrong {wrongCount}"
+  },
+  "ProgressPage": {
+    "title": "Learning Progress",
+    "subtitle": "Familiarity distribution and high-error words.",
+    "distribution": {
+      "title": "Familiarity Distribution",
+      "total": "Tracked words: {count}"
+    },
+    "wrongWords": {
+      "title": "Top 20 High-error Words",
+      "empty": "No data yet.",
+      "item": "Wrong {count}"
+    }
+  }
+}

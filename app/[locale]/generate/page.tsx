@@ -1,0 +1,22 @@
+import { getTranslations } from "next-intl/server";
+
+import { GenerateForm } from "@/components/generate-form";
+import { Link } from "@/i18n/navigation";
+
+export default async function GeneratePage() {
+  const t = await getTranslations("GeneratePage");
+  const common = await getTranslations("Common");
+
+  return (
+    <main className="mx-auto flex min-h-screen w-full max-w-5xl flex-col gap-6 px-6 py-10">
+      <header className="space-y-2">
+        <Link href="/" className="text-sm text-zinc-600 underline">
+          {common("backHome")}
+        </Link>
+        <h1 className="text-3xl font-bold tracking-tight">{t("title")}</h1>
+        <p className="text-zinc-600">{t("subtitle")}</p>
+      </header>
+      <GenerateForm />
+    </main>
+  );
+}

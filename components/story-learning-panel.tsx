@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 
 type StoryWord = {
@@ -19,6 +20,8 @@ type Props = {
 };
 
 export function StoryLearningPanel({ storyId, words, paragraphs }: Props) {
+  const t = useTranslations("StoryPanel");
+
   const [showZh, setShowZh] = useState(true);
   const [submittingLearn, setSubmittingLearn] = useState(false);
   const [submittingFeedback, setSubmittingFeedback] = useState(false);
@@ -64,12 +67,12 @@ export function StoryLearningPanel({ storyId, words, paragraphs }: Props) {
 
       const data = await response.json();
       if (!response.ok || data.error) {
-        throw new Error(data.error?.message ?? "提交失败");
+        throw new Error(data.error?.message ?? t("scores.failed"));
       }
 
-      setLearnMessage(`提交成功，今日待复习 ${data.todayReviewList?.length ?? 0} 个词。`);
+      setLearnMessage(t("scores.success", { count: data.todayReviewList?.length ?? 0 }));
     } catch (error) {
-      setLearnMessage(error instanceof Error ? error.message : "提交失败");
+      setLearnMessage(error instanceof Error ? error.message : t("scores.failed"));
     } finally {
       setSubmittingLearn(false);
     }
@@ -94,12 +97,12 @@ export function StoryLearningPanel({ storyId, words, paragraphs }: Props) {
 
       const data = await response.json();
       if (!response.ok || data.error || !data.saved) {
-        throw new Error(data.error?.message ?? "反馈提交失败");
+        throw new Error(data.error?.message ?? t("feedback.failed"));
       }
 
-      setFeedbackMessage("反馈已记录。下一轮生成会根据评分进行调优。");
+      setFeedbackMessage(t("feedback.success"));
     } catch (error) {
-      setFeedbackMessage(error instanceof Error ? error.message : "反馈提交失败");
+      setFeedbackMessage(error instanceof Error ? error.message : t("feedback.failed"));
     } finally {
       setSubmittingFeedback(false);
     }
@@ -108,12 +111,8 @@ export function StoryLearningPanel({ storyId, words, paragraphs }: Props) {
   return (
     <div className="space-y-8">
       <section className="space-y-3">
-        <button
-          type="button"
-          onClick={() => setShowZh((value) => !value)}
-          className="rounded border border-zinc-300 px-3 py-2 text-sm font-medium"
-        >
-          {showZh ? "隐藏中文" : "显示中文"}
+        <button type="button" onClick={() => setShowZh((value) => !value)} className="rounded border border-zinc-300 px-3 py-2 text-sm font-medium">
+          {showZh ? t("toggleZhHide") : t("toggleZhShow")}
         </button>
 
         <div className="space-y-3">
@@ -127,7 +126,7 @@ export function StoryLearningPanel({ storyId, words, paragraphs }: Props) {
       </section>
 
       <section className="rounded-lg border border-zinc-200 bg-white p-5 shadow-sm">
-        <h2 className="mb-3 text-lg font-semibold">逐词评分（SRS）</h2>
+        <h2 className="mb-3 text-lg font-semibold">{t("scores.title")}</h2>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {words.map((word) => (
             <label key={word.wordId} className="space-y-1 rounded border border-zinc-100 p-3 text-sm">
@@ -142,83 +141,47 @@ export function StoryLearningPanel({ storyId, words, paragraphs }: Props) {
                 }
                 className="w-full rounded border border-zinc-300 px-2 py-1"
               >
-                <option value={5}>记住 (5)</option>
-                <option value={3}>模糊 (3)</option>
-                <option value={1}>忘记 (1)</option>
+                <option value={5}>{t("scores.remember")}</option>
+                <option value={3}>{t("scores.vague")}</option>
+                <option value={1}>{t("scores.forget")}</option>
               </select>
             </label>
           ))}
         </div>
 
         <div className="mt-4 flex items-center gap-3">
-          <button
-            type="button"
-            onClick={submitLearning}
-            disabled={submittingLearn}
-            className="rounded bg-zinc-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
-          >
-            {submittingLearn ? "提交中..." : "提交学习结果"}
+          <button type="button" onClick={submitLearning} disabled={submittingLearn} className="rounded bg-zinc-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-50">
+            {submittingLearn ? t("scores.submitting") : t("scores.submit")}
           </button>
           {learnMessage ? <p className="text-sm text-zinc-600">{learnMessage}</p> : null}
         </div>
       </section>
 
       <section className="rounded-lg border border-zinc-200 bg-white p-5 shadow-sm">
-        <h2 className="mb-3 text-lg font-semibold">故事体验反馈</h2>
+        <h2 className="mb-3 text-lg font-semibold">{t("feedback.title")}</h2>
         <div className="grid gap-3 sm:grid-cols-3">
           <label className="text-sm">
-            <span className="mb-1 block">难度</span>
-            <input
-              type="number"
-              min={1}
-              max={5}
-              value={difficultyScore}
-              onChange={(event) => setDifficultyScore(Number(event.target.value))}
-              className="w-full rounded border border-zinc-300 px-2 py-1"
-            />
+            <span className="mb-1 block">{t("feedback.difficulty")}</span>
+            <input type="number" min={1} max={5} value={difficultyScore} onChange={(event) => setDifficultyScore(Number(event.target.value))} className="w-full rounded border border-zinc-300 px-2 py-1" />
           </label>
           <label className="text-sm">
-            <span className="mb-1 block">自然度</span>
-            <input
-              type="number"
-              min={1}
-              max={5}
-              value={naturalnessScore}
-              onChange={(event) => setNaturalnessScore(Number(event.target.value))}
-              className="w-full rounded border border-zinc-300 px-2 py-1"
-            />
+            <span className="mb-1 block">{t("feedback.naturalness")}</span>
+            <input type="number" min={1} max={5} value={naturalnessScore} onChange={(event) => setNaturalnessScore(Number(event.target.value))} className="w-full rounded border border-zinc-300 px-2 py-1" />
           </label>
           <label className="text-sm">
-            <span className="mb-1 block">趣味性</span>
-            <input
-              type="number"
-              min={1}
-              max={5}
-              value={interestScore}
-              onChange={(event) => setInterestScore(Number(event.target.value))}
-              className="w-full rounded border border-zinc-300 px-2 py-1"
-            />
+            <span className="mb-1 block">{t("feedback.interest")}</span>
+            <input type="number" min={1} max={5} value={interestScore} onChange={(event) => setInterestScore(Number(event.target.value))} className="w-full rounded border border-zinc-300 px-2 py-1" />
           </label>
         </div>
 
         <label className="mt-3 block text-sm">
-          <span className="mb-1 block">备注（可选）</span>
-          <textarea
-            value={comment}
-            onChange={(event) => setComment(event.target.value)}
-            rows={3}
-            className="w-full rounded border border-zinc-300 px-2 py-1"
-          />
+          <span className="mb-1 block">{t("feedback.comment")}</span>
+          <textarea value={comment} onChange={(event) => setComment(event.target.value)} rows={3} className="w-full rounded border border-zinc-300 px-2 py-1" />
         </label>
 
         <div className="mt-4 flex items-center gap-3">
-          <button
-            type="button"
-            onClick={submitFeedback}
-            disabled={submittingFeedback}
-            className="rounded border border-zinc-300 px-4 py-2 text-sm font-medium disabled:opacity-50"
-          >
-            {submittingFeedback ? "提交中..." : "提交体验反馈"}
+          <button type="button" onClick={submitFeedback} disabled={submittingFeedback} className="rounded border border-zinc-300 px-4 py-2 text-sm font-medium disabled:opacity-50">
+            {submittingFeedback ? t("feedback.submitting") : t("feedback.submit")}
           </button>
           {feedbackMessage ? <p className="text-sm text-zinc-600">{feedbackMessage}</p> : null}
         </div>

@@ -1,0 +1,189 @@
+{
+  "Meta": {
+    "title": "StoryLex",
+    "description": "情境化词汇学习系统：生成故事、学习反馈与SRS复习闭环"
+  },
+  "Locale": {
+    "label": "语言",
+    "zh": "中文",
+    "en": "English"
+  },
+  "Common": {
+    "backHome": "返回首页",
+    "open": "打开",
+    "loading": "加载中...",
+    "unknownError": "发生未知错误"
+  },
+  "Home": {
+    "title": "StoryLex",
+    "subtitle": "情境化词汇学习系统：抽词、生成故事、学习提交、SRS 复习与反馈闭环。",
+    "cards": {
+      "generate": {
+        "title": "生成故事",
+        "description": "配置参数并生成中英对照故事。"
+      },
+      "review": {
+        "title": "今日复习",
+        "description": "查看今日到期词汇并优先复习弱项。"
+      },
+      "progress": {
+        "title": "学习进度",
+        "description": "查看熟练度分布和高错词统计。"
+      },
+      "dueToday": "今日到期"
+    },
+    "duePreview": {
+      "title": "到期词预览",
+      "empty": "暂无到期词。",
+      "score": "熟练度 {score}"
+    },
+    "recentStories": {
+      "title": "最近故事",
+      "empty": "还没有生成故事。",
+      "continue": "继续学习"
+    }
+  },
+  "GeneratePage": {
+    "title": "生成故事",
+    "subtitle": "词书准备、抽词策略、故事生成、质量检查：一键完成。"
+  },
+  "GenerateForm": {
+    "title": "生成参数",
+    "advanced": "高级选项",
+    "hideAdvanced": "收起高级选项",
+    "showAdvanced": "显示高级选项",
+    "fields": {
+      "wordbook": "词书",
+      "wordbookRawId": "词书 ID（开发调试）",
+      "n": "抽词数量",
+      "level": "难度（CEFR）",
+      "strategy": "抽词策略",
+      "length": "故事长度"
+    },
+    "tooltips": {
+      "wordbook": "选择你要学习的词书。普通学习者无需手动输入词书ID。",
+      "n": "每次生成会使用多少个目标词。数量越高，故事复杂度越高。",
+      "level": "CEFR 难度标准：A2基础交流，B1日常独立表达，B2较复杂主题表达。",
+      "strategy": "弱项优先：优先抽不熟或到期词；随机抽取：均匀随机抽词。",
+      "length": "短篇 180-260 词，中篇 280-420 词，长篇 450-650 词。",
+      "safe": "这不会影响你的账号数据安全，只影响本次生成参数。"
+    },
+    "options": {
+      "strategy": {
+        "weak_first": "弱项优先",
+        "random": "随机抽取"
+      },
+      "length": {
+        "short": "短篇（180-260词）",
+        "medium": "中篇（280-420词）",
+        "long": "长篇（450-650词）"
+      },
+      "level": {
+        "A2": "A2（基础交流）",
+        "B1": "B1（日常独立表达）",
+        "B2": "B2（较复杂主题）"
+      }
+    },
+    "wordbook": {
+      "systemFallback": "系统词书（默认）",
+      "loadError": "词书列表加载失败，已使用默认词书。",
+      "empty": "暂无可用词书",
+      "noDescription": "无额外说明",
+      "optionLabel": "{name} · {count}词 · {description}"
+    },
+    "actions": {
+      "submit": "生成故事",
+      "submitting": "生成中...",
+      "retry": "重试生成"
+    },
+    "progress": {
+      "title": "生成进度",
+      "eta": "通常需要 8-30 秒",
+      "slow": "模型响应较慢，请稍候...",
+      "stages": {
+        "preparing": "准备请求",
+        "picking": "抽词中",
+        "generating": "故事生成中",
+        "gating": "质量检查中",
+        "saving": "保存结果",
+        "done": "已完成",
+        "fallback": "已降级返回",
+        "error": "生成失败"
+      }
+    },
+    "result": {
+      "requestId": "请求ID",
+      "success": "生成成功",
+      "degraded": "已返回可用降级结果",
+      "openStory": "打开学习页",
+      "fallbackTitle": "降级内容",
+      "todayReviewCount": "今日复习词：{count}",
+      "recentStoriesCount": "最近故事：{count}",
+      "attempts": "尝试次数：{count}"
+    },
+    "errors": {
+      "GENERATION_TIMEOUT": "生成超时，请稍后重试。",
+      "PROVIDER_UNAVAILABLE": "模型服务暂不可用，请稍后重试。",
+      "NO_ENOUGH_CANDIDATES": "候选词不足，请减少抽词数量或更换词书。",
+      "QUALITY_GATE_FAIL": "生成内容未通过质量检查，请重试。",
+      "MAX_ATTEMPTS_EXCEEDED": "多次尝试失败，请稍后再试。"
+    }
+  },
+  "StoryPage": {
+    "title": "学习故事 {id}",
+    "meta": "难度 {level} · 状态 {status} · 创建于 {createdAt}",
+    "trace": "查看反馈链路（JSON）",
+    "status": {
+      "generated": "已生成",
+      "validated": "已校验",
+      "published": "已发布",
+      "learned": "已学习",
+      "fallback": "降级结果"
+    }
+  },
+  "StoryPanel": {
+    "toggleZhHide": "隐藏中文",
+    "toggleZhShow": "显示中文",
+    "scores": {
+      "title": "逐词评分（SRS）",
+      "remember": "记住 (5)",
+      "vague": "模糊 (3)",
+      "forget": "忘记 (1)",
+      "submit": "提交学习结果",
+      "submitting": "提交中...",
+      "success": "提交成功，今日待复习 {count} 个词。",
+      "failed": "提交失败"
+    },
+    "feedback": {
+      "title": "故事体验反馈",
+      "difficulty": "难度",
+      "naturalness": "自然度",
+      "interest": "趣味性",
+      "comment": "备注（可选）",
+      "submit": "提交体验反馈",
+      "submitting": "提交中...",
+      "success": "反馈已记录。下一轮生成会根据评分进行调优。",
+      "failed": "反馈提交失败"
+    }
+  },
+  "ReviewPage": {
+    "title": "今日复习",
+    "subtitle": "按熟练度升序显示到期词汇。",
+    "count": "到期词数量：{count}",
+    "empty": "暂无到期词。",
+    "item": "熟练度 {score} · 错误 {wrongCount}"
+  },
+  "ProgressPage": {
+    "title": "学习进度",
+    "subtitle": "熟练度分布与错词统计。",
+    "distribution": {
+      "title": "熟练度分布",
+      "total": "总跟踪词汇：{count}"
+    },
+    "wrongWords": {
+      "title": "高错词 Top 20",
+      "empty": "暂无数据。",
+      "item": "错误 {count}"
+    }
+  }
+}

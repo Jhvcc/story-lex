@@ -20,16 +20,17 @@ StoryLex is a contextual vocabulary learning app with a closed loop:
 - `POST /api/story/generate`
 - `POST /api/learn/submit`
 - `GET /api/review/today?wordbookId=wb_001`
+- `GET /api/wordbooks`
 - `POST /api/story/feedback`
 - `GET /api/story/:id/feedback-trace`
 
 ## Pages
 
-- `/` dashboard
-- `/generate`
-- `/story/:id`
-- `/review`
-- `/progress`
+- `/zh` and `/en` localized dashboard
+- `/zh/generate`, `/en/generate`
+- `/zh/story/:id`, `/en/story/:id`
+- `/zh/review`, `/en/review`
+- `/zh/progress`, `/en/progress`
 
 ## Quick Start
 
