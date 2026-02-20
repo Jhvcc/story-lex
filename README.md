@@ -12,7 +12,9 @@ StoryLex is a contextual vocabulary learning app with a closed loop:
 ## Stack
 
 - Next.js App Router (TypeScript)
-- PostgreSQL + Prisma
+- Cloudflare Workers (OpenNext) + Cloudflare Pages (optional static sites)
+- Neon PostgreSQL + Prisma (Neon adapter)
+- Cloudflare R2 (dictionary pack object storage)
 - Pluggable LLM provider (`mock` / `zhipu` / `openai`)
 - Invite-only auth with magic link sessions
 - Offline-first dictionary with online phonetic/audio fallback
@@ -119,6 +121,36 @@ To use your official wordbook files:
 pnpm dev
 ```
 
+## Cloudflare Deploy
+
+### Worker app (main app)
+
+- Build preview locally:
+
+```bash
+pnpm preview
+```
+
+- Deploy to Cloudflare Worker:
+
+```bash
+pnpm deploy
+```
+
+Required deployment variables:
+
+- `DATABASE_URL` (Neon Postgres URL)
+- `PRISMA_USE_NEON=true`
+- `CLOUDFLARE_ACCOUNT_ID`
+- `CLOUDFLARE_API_TOKEN`
+- `R2_DICTIONARY_PACK_KEY` (default: `dictionary/latest.json`)
+
+Cloudflare runtime config lives in `wrangler.jsonc`.
+
+### Pages (optional static site)
+
+Main StoryLex app is deployed to Workers. Pages is optional for static sites (for example `docs-site/` or `marketing/`).
+
 ## Testing
 
 ```bash
@@ -127,11 +159,21 @@ pnpm test
 
 Current tests cover picker, quality gate, SRS update, and prompt generation.
 
+## CI/CD
+
+- CI: `.github/workflows/ci.yml`
+  - Typecheck, tests, Next build, OpenNext worker build smoke.
+- Worker deploy: `.github/workflows/deploy-worker.yml`
+  - `prisma migrate deploy` + Worker deployment + endpoint health checks.
+- Pages deploy (optional): `.github/workflows/deploy-pages.yml`
+  - Deploys static directory (`docs-site/` or `marketing/`) to Cloudflare Pages.
+- Dictionary sync schedule remains in `.github/workflows/dictionary-sync.yml`.
+
 ## Notes
 
 - Authentication is invite-only; unauthenticated emails become pending access requests.
 - Magic links are currently printed to server logs (no SMTP integration in this phase).
-- Offline dictionary data defaults to built-in fallback and supports external pack via `OFFLINE_DICTIONARY_PACK_URL`.
+- Offline dictionary pack load order is: R2 (`DICTIONARY_PACK_BUCKET` + `R2_DICTIONARY_PACK_KEY`) then `OFFLINE_DICTIONARY_PACK_URL` HTTP fallback.
 - Dictionary phonetic/audio fallback uses `dictionaryapi.dev`.
 - Daily dictionary sync can be triggered by GitHub Actions calling `/api/internal/dictionary/sync`.
 - Feedback trace is queryable by story id via `/api/story/:id/feedback-trace`.

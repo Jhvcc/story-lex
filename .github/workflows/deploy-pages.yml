@@ -1,0 +1,46 @@
+name: Deploy Pages
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - "marketing/**"
+      - "docs-site/**"
+      - ".github/workflows/deploy-pages.yml"
+
+jobs:
+  deploy-pages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Detect static site directory
+        id: detect
+        run: |
+          if [ -d "docs-site" ]; then
+            echo "dir=docs-site" >> "$GITHUB_OUTPUT"
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          elif [ -d "marketing" ]; then
+            echo "dir=marketing" >> "$GITHUB_OUTPUT"
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Skip when no Pages directory exists
+        if: steps.detect.outputs.exists != 'true'
+        run: echo "No static directory found (expected docs-site/ or marketing/). Skipping Pages deploy."
+
+      - name: Deploy to Cloudflare Pages
+        if: steps.detect.outputs.exists == 'true'
+        uses: cloudflare/pages-action@v1
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          projectName: ${{ secrets.CLOUDFLARE_PAGES_PROJECT_NAME }}
+          directory: ${{ steps.detect.outputs.dir }}
+          gitHubToken: ${{ secrets.GITHUB_TOKEN }}

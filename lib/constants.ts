@@ -21,5 +21,6 @@ export const ADMIN_EMAILS = (process.env.ADMIN_EMAILS ?? "")
 export const ALLOW_PUBLIC_SIGNUP = String(process.env.ALLOW_PUBLIC_SIGNUP ?? "false").toLowerCase() === "true";
 export const SYNC_JOB_SECRET = process.env.SYNC_JOB_SECRET ?? "";
 export const OFFLINE_DICTIONARY_PACK_URL = process.env.OFFLINE_DICTIONARY_PACK_URL ?? "";
+export const R2_DICTIONARY_PACK_KEY = process.env.R2_DICTIONARY_PACK_KEY ?? "dictionary/latest.json";
 export const DICTIONARYAPI_BASE_URL =
   process.env.DICTIONARYAPI_BASE_URL ?? "https://api.dictionaryapi.dev/api/v2/entries/en";

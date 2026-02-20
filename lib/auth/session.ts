@@ -32,7 +32,7 @@ const getSessionTokenFromCookies = async (): Promise<string | null> => {
 
 const getSessionUserByToken = async (token: string): Promise<SessionUser | null> => {
   const now = new Date();
-  const sessionHash = hashToken(token);
+  const sessionHash = await hashToken(token);
 
   const session = await prisma.authSession.findFirst({
     where: {
@@ -107,12 +107,13 @@ export const assertAdmin = (user: SessionUser) => {
 export const createAuthSession = async (userId: string) => {
   const rawToken = randomToken();
   const expiresAt = addDays(new Date(), SESSION_TTL_DAYS);
+  const sessionTokenHash = await hashToken(rawToken);
 
   await prisma.authSession.create({
     data: {
       id: createId("ses"),
       userId,
-      sessionTokenHash: hashToken(rawToken),
+      sessionTokenHash,
       expiresAt,
     },
   });
@@ -131,9 +132,11 @@ export const createAuthSession = async (userId: string) => {
 };
 
 export const revokeAuthSessionByToken = async (token: string) => {
+  const sessionTokenHash = await hashToken(token);
+
   await prisma.authSession.updateMany({
     where: {
-      sessionTokenHash: hashToken(token),
+      sessionTokenHash,
       revokedAt: null,
     },
     data: {

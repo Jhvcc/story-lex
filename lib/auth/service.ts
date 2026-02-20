@@ -106,7 +106,7 @@ export const requestMagicLink = async (emailRaw: string, locale = "zh", nextPath
   }
 
   const rawToken = randomToken();
-  const tokenHash = hashToken(rawToken);
+  const tokenHash = await hashToken(rawToken);
   const expiresAt = addMinutes(now, MAGIC_LINK_TTL_MIN);
 
   await prisma.magicLinkToken.create({
@@ -135,7 +135,7 @@ export const requestMagicLink = async (emailRaw: string, locale = "zh", nextPath
 };
 
 export const verifyMagicLinkToken = async (rawToken: string) => {
-  const tokenHash = hashToken(rawToken);
+  const tokenHash = await hashToken(rawToken);
   const now = new Date();
 
   const magicToken = await prisma.magicLinkToken.findFirst({
@@ -231,7 +231,7 @@ export const createInvitation = async (input: {
   }
 
   const rawToken = randomToken();
-  const tokenHash = hashToken(rawToken);
+  const tokenHash = await hashToken(rawToken);
 
   const invitation = await prisma.invitation.create({
     data: {

@@ -1,3 +1,5 @@
+import type { Prisma } from "@prisma/client";
+
 import { prisma } from "@/lib/db/prisma";
 import { createId } from "@/lib/id";
 import type { GateResult, PolicyAdjustment } from "@/lib/domain/types";
@@ -34,7 +36,7 @@ export const recordGateEvent = async ({ requestId, storyId, gate }: RecordGateEv
       pass: gate.pass,
       action: gate.action,
       issues: gate.issues,
-      metadata: gate.metadata,
+      metadata: gate.metadata as Prisma.InputJsonValue | undefined,
     },
   });
 };
@@ -135,7 +137,7 @@ export const recordPolicyFeedbackEvent = async (input: {
       pass: true,
       action: "accept",
       issues: input.adjustments.map((item) => item.reason),
-      metadata: input.adjustments,
+      metadata: input.adjustments as Prisma.InputJsonValue,
     },
   });
 };

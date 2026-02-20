@@ -1,0 +1,83 @@
+name: Deploy Worker
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+concurrency:
+  group: deploy-worker-main
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: production
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --no-frozen-lockfile
+
+      - name: Prisma migrate deploy
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: pnpm prisma:migrate:deploy
+
+      - name: Generate Prisma client
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: pnpm prisma:generate
+
+      - name: Build OpenNext worker
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          PRISMA_USE_NEON: "true"
+          LLM_PROVIDER: ${{ secrets.LLM_PROVIDER }}
+          LLM_MODEL: ${{ secrets.LLM_MODEL }}
+          APP_BASE_URL: ${{ secrets.APP_BASE_URL }}
+        run: pnpm build:worker
+
+      - name: Archive worker bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: open-next-worker-${{ github.sha }}
+          path: .open-next
+          retention-days: 14
+
+      - name: Deploy via Wrangler
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: deploy
+
+      - name: Health check auth session endpoint
+        env:
+          APP_BASE_URL: ${{ secrets.APP_BASE_URL }}
+        run: curl --fail-with-body -sS "$APP_BASE_URL/api/auth/session"
+
+      - name: Health check wordbooks endpoint
+        env:
+          APP_BASE_URL: ${{ secrets.APP_BASE_URL }}
+        run: |
+          STATUS_CODE=$(curl -sS -o /tmp/wordbooks-health.txt -w "%{http_code}" "$APP_BASE_URL/api/wordbooks")
+          if [ "$STATUS_CODE" != "200" ] && [ "$STATUS_CODE" != "401" ]; then
+            cat /tmp/wordbooks-health.txt
+            echo "Unexpected status from /api/wordbooks: $STATUS_CODE"
+            exit 1
+          fi
