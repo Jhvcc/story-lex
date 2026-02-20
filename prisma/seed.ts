@@ -74,6 +74,7 @@ type MergedEntry = {
   lemma?: string;
   level?: string;
   partOfSpeech?: string | null;
+  pronunciation?: string | null;
   definitionsEn?: string[];
   definitionsZh?: string[];
   senses?: MergedSense[];
@@ -376,6 +377,7 @@ const loadMergedLexicon = async (): Promise<Map<string, MergedEntry>> => {
       lemma: normalizeWord(String(rawEntry.lemma ?? "")) || normalizedText,
       level: String(rawEntry.level ?? "").trim().toUpperCase(),
       partOfSpeech: typeof rawEntry.partOfSpeech === "string" ? rawEntry.partOfSpeech.trim() : null,
+      pronunciation: typeof rawEntry.pronunciation === "string" ? rawEntry.pronunciation.trim() : null,
       definitionsEn,
       definitionsZh,
       senses,
@@ -516,6 +518,7 @@ async function main() {
     const hasAictionary = sourceCoverage.has("aictionary_open");
     const hasRemix = sourceCoverage.has("remix_webp_ocr");
     const senses = merged?.senses ?? [];
+    const mergedPronunciation = merged?.pronunciation?.trim() || null;
     const mergedDefinitionsEn =
       merged?.definitionsEn && merged.definitionsEn.length > 0 ? merged.definitionsEn : [definitionEn];
     const mergedDefinitionsZh =
@@ -571,6 +574,7 @@ async function main() {
         },
         update: {
           headword: word.text,
+          phoneticIpa: mergedPronunciation,
           partOfSpeech,
           definitionsEn: mergedDefinitionsEn,
           definitionsZh: mergedDefinitionsZh,
@@ -586,7 +590,7 @@ async function main() {
           wordId: saved.id,
           source: "aictionary_open",
           headword: word.text,
-          phoneticIpa: null,
+          phoneticIpa: mergedPronunciation,
           audioUrl: null,
           partOfSpeech,
           definitionsEn: mergedDefinitionsEn,

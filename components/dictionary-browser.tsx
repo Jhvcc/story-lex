@@ -13,6 +13,16 @@ type DictionaryEntryView = {
   word: string;
   headword: string;
   phoneticIpa: string | null;
+  phoneticDisplay: string | null;
+  phoneticKind: "ipa" | "approx" | "none";
+  phoneticSource:
+    | "kaikki_open"
+    | "dictionaryapi_free"
+    | "aictionary_open"
+    | "remix_webp_ocr"
+    | "oxford_licensed"
+    | "cambridge_licensed"
+    | null;
   audioUrl: string | null;
   partOfSpeech: string | null;
   definitionsEn: string[];
@@ -59,6 +69,21 @@ export function DictionaryBrowser() {
     if (!entry) return "";
     return t(sourceKeyMap[entry.source]);
   }, [entry, t]);
+
+  const phoneticSourceLabel = useMemo(() => {
+    if (!entry?.phoneticSource) return "";
+    return t(sourceKeyMap[entry.phoneticSource]);
+  }, [entry, t]);
+
+  const displayPartOfSpeech = useMemo(() => {
+    if (!entry) {
+      return null;
+    }
+    if (entry.partOfSpeech?.trim()) {
+      return entry.partOfSpeech.trim();
+    }
+    return entry.senses.find((sense) => sense.partOfSpeech?.trim())?.partOfSpeech?.trim() ?? null;
+  }, [entry]);
 
   const search = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -141,8 +166,16 @@ export function DictionaryBrowser() {
           <div className="space-y-4">
             <header className="space-y-1">
               <h2 className="text-3xl font-semibold">{entry.headword}</h2>
-              <p className="text-sm text-zinc-800">{entry.phoneticIpa || t("fallbackPhonetic")}</p>
-              <p className="text-xs text-zinc-700">{entry.partOfSpeech || t("fallbackPartOfSpeech")}</p>
+              <p className="text-sm text-zinc-800">{entry.phoneticDisplay || entry.phoneticIpa || t("fallbackPhonetic")}</p>
+              <p className="text-xs text-zinc-700">
+                {entry.phoneticKind === "ipa"
+                  ? t("phoneticIpaLabel")
+                  : entry.phoneticKind === "approx"
+                    ? t("phoneticApproxLabel")
+                    : t("phoneticNoneLabel")}
+              </p>
+              {phoneticSourceLabel ? <p className="text-xs text-zinc-700">{t("phoneticSourceLabel", { source: phoneticSourceLabel })}</p> : null}
+              <p className="text-xs text-zinc-700">{displayPartOfSpeech || t("fallbackPartOfSpeech")}</p>
             </header>
 
             {entry.audioUrl ? (

@@ -27,6 +27,16 @@ type DictionaryApiEntry = {
   word: string;
   headword: string;
   phoneticIpa: string | null;
+  phoneticDisplay: string | null;
+  phoneticKind: "ipa" | "approx" | "none";
+  phoneticSource:
+    | "kaikki_open"
+    | "dictionaryapi_free"
+    | "aictionary_open"
+    | "remix_webp_ocr"
+    | "oxford_licensed"
+    | "cambridge_licensed"
+    | null;
   audioUrl: string | null;
   partOfSpeech: string | null;
   definitionsEn: string[];
@@ -120,6 +130,9 @@ export function StoryLearningPanel({ storyId, words, paragraphs }: Props) {
       wordId: base.wordId,
       text: entry?.headword || base.text,
       phoneticIpa: entry?.phoneticIpa ?? null,
+      phoneticDisplay: entry?.phoneticDisplay ?? null,
+      phoneticKind: entry?.phoneticKind ?? "none",
+      phoneticSource: entry?.phoneticSource ?? null,
       audioUrl: entry?.audioUrl ?? null,
       partOfSpeech: entry?.partOfSpeech ?? null,
       definitionsZh: entry?.definitionsZh ?? [],

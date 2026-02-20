@@ -1,5 +1,6 @@
 import { promises as fs } from "fs";
 import path from "path";
+import { fileURLToPath } from "url";
 
 type VendorSource = {
   sourceName: string;
@@ -36,6 +37,7 @@ type ParsedDictionaryEntry = {
   text: string;
   lemma: string;
   partOfSpeech: string | null;
+  pronunciation: string | null;
   definitionsEn: string[];
   definitionsZh: string[];
   senses: SenseRecord[];
@@ -52,6 +54,7 @@ type MergedWord = {
   sourceCoverage: Set<string>;
   ocrCount: number;
   cefr: string | null;
+  pronunciation: string | null;
 };
 
 type OutputLexiconEntry = {
@@ -67,6 +70,7 @@ type OutputLexiconEntry = {
   ocrCount: number;
   difficultyScore: number;
   assignedWordbooks: string[];
+  pronunciation: string | null;
 };
 
 const ROOT = process.cwd();
@@ -95,6 +99,22 @@ const CEFR_SCORES: Record<string, number> = {
   B2: 4,
   C1: 5,
   C2: 6,
+};
+
+const POS_ALIAS: Record<string, string> = {
+  v: "verb",
+  vi: "verb",
+  vt: "verb",
+  n: "noun",
+  adj: "adjective",
+  adv: "adverb",
+  prep: "preposition",
+  pron: "pronoun",
+  conj: "conjunction",
+  interj: "interjection",
+  aux: "auxiliary",
+  art: "article",
+  det: "determiner",
 };
 
 const normalizeWord = (value: string): string => {
@@ -127,6 +147,58 @@ const asStringArray = (value: unknown): string[] => {
 
 const pickString = (value: unknown): string | null => {
   return typeof value === "string" && value.trim().length > 0 ? value.trim() : null;
+};
+
+const dedupe = (values: string[]): string[] => {
+  return Array.from(new Set(values.map((item) => item.trim()).filter((item) => item.length > 0)));
+};
+
+const normalizePos = (value: string | null): string | null => {
+  if (!value) {
+    return null;
+  }
+  const key = value.trim().toLowerCase().replace(/\.$/, "");
+  if (!key) {
+    return null;
+  }
+  return POS_ALIAS[key] ?? key;
+};
+
+const hasCjk = (value: string): boolean => {
+  return /[\u4e00-\u9fff]/.test(value);
+};
+
+const parseConciseDefinition = (value: string | null): { partOfSpeech: string | null; zh: string[]; en: string[] } => {
+  if (!value) {
+    return { partOfSpeech: null, zh: [], en: [] };
+  }
+
+  const concise = value.trim();
+  if (!concise) {
+    return { partOfSpeech: null, zh: [], en: [] };
+  }
+
+  const match = concise.match(/^([a-z.\/ ]+)\s+(.+)$/i);
+  const inferredPos = match ? normalizePos(match[1]!.replace(/\./g, "").split("/")[0] ?? null) : null;
+  const body = match ? match[2]!.trim() : concise;
+  const segments = dedupe(
+    body
+      .split(/[;,，；]/)
+      .map((item) => item.trim())
+      .filter((item) => item.length > 0),
+  );
+
+  const zh: string[] = [];
+  const en: string[] = [];
+  for (const item of segments) {
+    if (hasCjk(item)) {
+      zh.push(item);
+    } else {
+      en.push(item);
+    }
+  }
+
+  return { partOfSpeech: inferredPos, zh, en };
 };
 
 const readJsonFile = async (targetPath: string): Promise<unknown> => {
@@ -223,47 +295,36 @@ const collectObjects = (payload: unknown): Record<string, unknown>[] => {
 };
 
 const parseMeaningSense = (raw: Record<string, unknown>): SenseRecord | null => {
-  const partOfSpeech = pickString(raw.partOfSpeech) ?? pickString(raw.pos);
-  const definitionList: string[] = [];
-  const exampleList: string[] = [];
+  const partOfSpeech = normalizePos(pickString(raw.partOfSpeech) ?? pickString(raw.pos));
 
-  for (const definition of asStringArray(raw.definition)) {
-    definitionList.push(definition);
-  }
-  for (const definition of asStringArray(raw.definitionsEn)) {
-    definitionList.push(definition);
-  }
-  for (const definition of asStringArray(raw.definitionsZh)) {
-    // handled below as zh list; keep here for completeness if source schema is mixed.
-    definitionList.push(definition);
-  }
-
-  if (Array.isArray(raw.definitions)) {
-    for (const item of raw.definitions) {
-      if (typeof item === "string") {
-        definitionList.push(item.trim());
-        continue;
-      }
-      if (!item || typeof item !== "object") {
-        continue;
-      }
-      const obj = item as Record<string, unknown>;
-      const definition = pickString(obj.definition) ?? pickString(obj.text);
-      const example = pickString(obj.example);
-      if (definition) {
-        definitionList.push(definition);
-      }
-      if (example) {
-        exampleList.push(example);
-      }
-    }
-  }
-
-  const definitionsEn = definitionList
-    .map((item) => item.trim())
-    .filter((item) => item.length > 0);
-  const definitionsZh = asStringArray(raw.translations).concat(asStringArray(raw.definitionZh), asStringArray(raw.definitionsZh));
-  const examples = exampleList.concat(asStringArray(raw.examples), asStringArray(raw.example));
+  const definitionsEn = dedupe(
+    [
+      ...asStringArray(raw.definitionsEn),
+      ...asStringArray(raw.definitionEn),
+      ...asStringArray(raw.definition),
+      ...asStringArray(raw.explanation_en),
+      ...asStringArray(raw.explanationsEn),
+      ...asStringArray(raw.text),
+    ].filter(Boolean),
+  );
+  const definitionsZh = dedupe(
+    [
+      ...asStringArray(raw.definitionsZh),
+      ...asStringArray(raw.definitionZh),
+      ...asStringArray(raw.translation),
+      ...asStringArray(raw.translations),
+      ...asStringArray(raw.explanation_cn),
+      ...asStringArray(raw.explanationsZh),
+    ].filter(Boolean),
+  );
+  const examples = dedupe(
+    [
+      ...asStringArray(raw.examples),
+      ...asStringArray(raw.example),
+      ...asStringArray(raw.example_en),
+      ...asStringArray(raw.example_cn),
+    ].filter(Boolean),
+  );
 
   if (definitionsEn.length === 0 && definitionsZh.length === 0) {
     return null;
@@ -292,22 +353,23 @@ const parseAictionaryEntry = (record: Record<string, unknown>): ParsedDictionary
   }
 
   const lemma = normalizeWord(pickString(record.lemma) ?? text) || text;
-  const partOfSpeech = pickString(record.partOfSpeech) ?? pickString(record.pos);
+  const partOfSpeech = normalizePos(pickString(record.partOfSpeech) ?? pickString(record.pos));
+  const pronunciation = pickString(record.pronunciation) ?? pickString(record.phonetic);
   const cefrRaw = (pickString(record.cefr) ?? pickString(record.level) ?? pickString(record.difficulty) ?? "").toUpperCase();
   const cefr = CEFR_SCORES[cefrRaw] ? cefrRaw : null;
 
-  const definitionsEn = asStringArray(record.definitionsEn).concat(
-    asStringArray(record.definitionEn),
-    asStringArray(record.definition),
+  const concise = parseConciseDefinition(pickString(record.concise_definition));
+  const definitionsEn = dedupe(
+    asStringArray(record.definitionsEn)
+      .concat(asStringArray(record.definitionEn), asStringArray(record.definition), concise.en),
   );
-  const definitionsZh = asStringArray(record.definitionsZh).concat(
-    asStringArray(record.definitionZh),
-    asStringArray(record.translation),
-    asStringArray(record.translations),
+  const definitionsZh = dedupe(
+    asStringArray(record.definitionsZh)
+      .concat(asStringArray(record.definitionZh), asStringArray(record.translation), asStringArray(record.translations), concise.zh),
   );
 
   const senses: SenseRecord[] = [];
-  for (const value of [record.senses, record.meanings]) {
+  for (const value of [record.definitions, record.senses, record.meanings]) {
     if (!Array.isArray(value)) {
       continue;
     }
@@ -331,11 +393,13 @@ const parseAictionaryEntry = (record: Record<string, unknown>): ParsedDictionary
 
   const normalizedDefinitionsEn = definitionsEn.length > 0 ? definitionsEn : senses.flatMap((sense) => sense.definitionsEn);
   const normalizedDefinitionsZh = definitionsZh.length > 0 ? definitionsZh : senses.flatMap((sense) => sense.definitionsZh);
+  const inferredPos = partOfSpeech ?? senses[0]?.partOfSpeech ?? concise.partOfSpeech ?? null;
 
   return {
     text,
     lemma,
-    partOfSpeech,
+    partOfSpeech: inferredPos,
+    pronunciation,
     definitionsEn: normalizedDefinitionsEn,
     definitionsZh: normalizedDefinitionsZh,
     senses,
@@ -408,6 +472,7 @@ const toOutputEntry = (entry: MergedWord): OutputLexiconEntry => {
     ocrCount: entry.ocrCount,
     difficultyScore,
     assignedWordbooks: [],
+    pronunciation: entry.pronunciation,
   };
 };
 
@@ -498,6 +563,7 @@ async function main() {
       sourceCoverage: new Set<string>(),
       ocrCount: 0,
       cefr: null,
+      pronunciation: null,
     };
     merged.set(text, created);
     return created;
@@ -519,6 +585,9 @@ async function main() {
     entry.partOfSpeech = entry.partOfSpeech ?? item.partOfSpeech;
     if (item.cefr) {
       entry.cefr = item.cefr;
+    }
+    if (item.pronunciation && !entry.pronunciation) {
+      entry.pronunciation = item.pronunciation;
     }
     for (const definition of item.definitionsEn) {
       entry.definitionsEn.add(definition);
@@ -584,7 +653,18 @@ async function main() {
   );
 }
 
-main().catch((error) => {
-  console.error(`[build-wordbooks] failed: ${error instanceof Error ? error.message : String(error)}`);
-  process.exit(1);
-});
+export const __internal = {
+  parseMeaningSense,
+  parseAictionaryEntry,
+  parseConciseDefinition,
+};
+
+const currentFile = fileURLToPath(import.meta.url);
+const entryFile = process.argv[1] ? path.resolve(process.argv[1]) : "";
+
+if (entryFile === currentFile) {
+  main().catch((error) => {
+    console.error(`[build-wordbooks] failed: ${error instanceof Error ? error.message : String(error)}`);
+    process.exit(1);
+  });
+}

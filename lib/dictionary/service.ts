@@ -50,6 +50,9 @@ export type DictionaryEntryView = {
   word: string;
   headword: string;
   phoneticIpa: string | null;
+  phoneticDisplay: string | null;
+  phoneticKind: "ipa" | "approx" | "none";
+  phoneticSource: DictionarySourceName | null;
   audioUrl: string | null;
   partOfSpeech: string | null;
   definitionsEn: string[];
@@ -63,13 +66,31 @@ export type DictionaryEntryView = {
   lastSyncedAt: string;
 };
 
-const SOURCE_PRIORITY: DictionarySourceName[] = [
+const LEXICAL_SOURCE_PRIORITY: DictionarySourceName[] = [
   "cambridge_licensed",
   "oxford_licensed",
   "aictionary_open",
   "remix_webp_ocr",
   "kaikki_open",
   "dictionaryapi_free",
+];
+
+const PHONETIC_SOURCE_PRIORITY: DictionarySourceName[] = [
+  "dictionaryapi_free",
+  "cambridge_licensed",
+  "oxford_licensed",
+  "aictionary_open",
+  "remix_webp_ocr",
+  "kaikki_open",
+];
+
+const AUDIO_SOURCE_PRIORITY: DictionarySourceName[] = [
+  "dictionaryapi_free",
+  "cambridge_licensed",
+  "oxford_licensed",
+  "aictionary_open",
+  "remix_webp_ocr",
+  "kaikki_open",
 ];
 
 const asStringArray = (value: unknown): string[] => {
@@ -106,10 +127,8 @@ const asSenseArray = (value: unknown): DictionarySenseView[] => {
 
 const normalizeWord = (word: string) => word.trim().toLowerCase();
 
-const scoreEntry = (entry: DictionaryEntryRow) => {
-  const priority = SOURCE_PRIORITY.indexOf(entry.source);
-  const hasIpa = entry.phoneticIpa ? 1 : 0;
-  const hasAudio = entry.audioUrl ? 1 : 0;
+const scoreLexicalEntry = (entry: DictionaryEntryRow) => {
+  const priority = LEXICAL_SOURCE_PRIORITY.indexOf(entry.source);
   const definitionCount = asStringArray(entry.definitionsEn).length + asStringArray(entry.definitionsZh).length;
   const senses = asSenseArray(entry.senses);
   const senseDefinitionCount = senses.reduce(
@@ -120,8 +139,6 @@ const scoreEntry = (entry: DictionaryEntryRow) => {
   return {
     priority: priority < 0 ? 999 : priority,
     richness:
-      hasIpa +
-      hasAudio +
       Math.min(definitionCount, 5) +
       Math.min(senseDefinitionCount, 8) +
       Math.min(senseGroupCount, 3),
@@ -134,8 +151,8 @@ const pickPrimary = (entries: DictionaryEntryRow[]): DictionaryEntryRow | null =
   }
 
   const sorted = [...entries].sort((a, b) => {
-    const scoreA = scoreEntry(a);
-    const scoreB = scoreEntry(b);
+    const scoreA = scoreLexicalEntry(a);
+    const scoreB = scoreLexicalEntry(b);
     if (scoreA.priority !== scoreB.priority) {
       return scoreA.priority - scoreB.priority;
     }
@@ -146,6 +163,20 @@ const pickPrimary = (entries: DictionaryEntryRow[]): DictionaryEntryRow | null =
   });
 
   return sorted[0] ?? null;
+};
+
+const chooseBySource = (
+  entries: DictionaryEntryRow[],
+  sources: DictionarySourceName[],
+  predicate: (entry: DictionaryEntryRow) => boolean,
+): DictionaryEntryRow | null => {
+  for (const source of sources) {
+    const found = entries.find((entry) => entry.source === source && predicate(entry));
+    if (found) {
+      return found;
+    }
+  }
+  return entries.find(predicate) ?? null;
 };
 
 const upsertFallbackOfflineEntry = async (word: WordRow) => {
@@ -290,49 +321,77 @@ const refreshPrimaryForWord = async (wordId: string) => {
 const hydrateWordEntry = async (word: WordRow) => {
   await upsertFallbackOfflineEntry(word);
 
-  const primary = await prisma.dictionaryEntry.findFirst({
+  const phoneticEntry = await prisma.dictionaryEntry.findFirst({
     where: {
       wordId: word.id,
-      isPrimary: true,
+      source: "dictionaryapi_free",
     },
   });
 
-  if (!primary || (!primary.phoneticIpa && !primary.audioUrl)) {
+  if (!phoneticEntry || (!phoneticEntry.phoneticIpa && !phoneticEntry.audioUrl)) {
     await upsertPhoneticSupplement(word);
   }
 
   await refreshPrimaryForWord(word.id);
 };
 
-const toEntryView = (word: WordRow, entry: DictionaryEntryRow): DictionaryEntryView => {
-  const senses = asSenseArray(entry.senses);
+const toEntryView = (word: WordRow, entries: DictionaryEntryRow[]): DictionaryEntryView => {
+  const lexicalEntry =
+    chooseBySource(entries, LEXICAL_SOURCE_PRIORITY, (entry) => {
+      const hasDefinitions = asStringArray(entry.definitionsEn).length > 0 || asStringArray(entry.definitionsZh).length > 0;
+      return hasDefinitions || asSenseArray(entry.senses).length > 0;
+    }) ?? entries[0];
+
+  if (!lexicalEntry) {
+    throw new AppError(ErrorCode.DICTIONARY_ENTRY_NOT_FOUND, "Dictionary entry not found", 404);
+  }
+
+  const phoneticEntry = chooseBySource(entries, PHONETIC_SOURCE_PRIORITY, (entry) => Boolean(entry.phoneticIpa?.trim()));
+  const audioEntry = chooseBySource(entries, AUDIO_SOURCE_PRIORITY, (entry) => Boolean(entry.audioUrl?.trim()));
+
+  const senses = asSenseArray(lexicalEntry.senses);
+  const lexicalDefinitionsEn = asStringArray(lexicalEntry.definitionsEn);
+  const lexicalDefinitionsZh = asStringArray(lexicalEntry.definitionsZh);
+  const normalizedDefinitionsEn = lexicalDefinitionsEn.length > 0 ? lexicalDefinitionsEn : word.definitionEn ? [word.definitionEn] : [];
+  const normalizedDefinitionsZh = lexicalDefinitionsZh.length > 0 ? lexicalDefinitionsZh : word.definitionZh ? [word.definitionZh] : [];
   const fallbackSense: DictionarySenseView[] =
     senses.length > 0
       ? senses
       : [
           {
-            partOfSpeech: entry.partOfSpeech,
-            definitionsEn: asStringArray(entry.definitionsEn),
-            definitionsZh: asStringArray(entry.definitionsZh),
-            examples: asStringArray(entry.examples),
+            partOfSpeech: lexicalEntry.partOfSpeech,
+            definitionsEn: normalizedDefinitionsEn,
+            definitionsZh: normalizedDefinitionsZh,
+            examples: asStringArray(lexicalEntry.examples),
           },
         ].filter((sense) => sense.definitionsEn.length > 0 || sense.definitionsZh.length > 0);
 
+  const phoneticDisplay = phoneticEntry?.phoneticIpa?.trim() || null;
+  const phoneticKind: "ipa" | "approx" | "none" = !phoneticDisplay
+    ? "none"
+    : phoneticEntry?.source === "dictionaryapi_free"
+      ? "ipa"
+      : "approx";
+  const phoneticSource = phoneticDisplay ? phoneticEntry?.source ?? null : null;
+
   return {
     word: word.text,
-    headword: entry.headword,
-    phoneticIpa: entry.phoneticIpa,
-    audioUrl: entry.audioUrl,
-    partOfSpeech: entry.partOfSpeech,
-    definitionsEn: asStringArray(entry.definitionsEn),
-    definitionsZh: asStringArray(entry.definitionsZh),
+    headword: lexicalEntry.headword || word.text,
+    phoneticIpa: phoneticDisplay,
+    phoneticDisplay,
+    phoneticKind,
+    phoneticSource,
+    audioUrl: audioEntry?.audioUrl ?? null,
+    partOfSpeech: lexicalEntry.partOfSpeech,
+    definitionsEn: normalizedDefinitionsEn,
+    definitionsZh: normalizedDefinitionsZh,
     senses: fallbackSense,
-    examples: asStringArray(entry.examples),
-    source: entry.source,
-    sourceUrl: entry.sourceUrl,
-    sourceLicense: entry.sourceLicense,
-    sourceUpdatedAt: entry.sourceUpdatedAt ? entry.sourceUpdatedAt.toISOString() : null,
-    lastSyncedAt: entry.lastSyncedAt.toISOString(),
+    examples: asStringArray(lexicalEntry.examples),
+    source: lexicalEntry.source,
+    sourceUrl: lexicalEntry.sourceUrl,
+    sourceLicense: lexicalEntry.sourceLicense,
+    sourceUpdatedAt: lexicalEntry.sourceUpdatedAt ? lexicalEntry.sourceUpdatedAt.toISOString() : null,
+    lastSyncedAt: lexicalEntry.lastSyncedAt.toISOString(),
   };
 };
 
@@ -363,18 +422,17 @@ export const getDictionaryEntryByWord = async (wordText: string): Promise<Dictio
 
   await hydrateWordEntry(word);
 
-  const primary = (await prisma.dictionaryEntry.findFirst({
+  const entries = (await prisma.dictionaryEntry.findMany({
     where: {
       wordId: word.id,
-      isPrimary: true,
     },
-  })) as unknown as DictionaryEntryRow | null;
+  })) as unknown as DictionaryEntryRow[];
 
-  if (!primary) {
+  if (entries.length === 0) {
     throw new AppError(ErrorCode.DICTIONARY_ENTRY_NOT_FOUND, "Dictionary entry not found", 404);
   }
 
-  return toEntryView(word, primary);
+  return toEntryView(word, entries);
 };
 
 export const searchDictionaryWords = async (query: string, limit = 10) => {

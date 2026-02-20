@@ -6,6 +6,16 @@ export type DictionaryWord = {
   wordId: string;
   text: string;
   phoneticIpa?: string | null;
+  phoneticDisplay?: string | null;
+  phoneticKind?: "ipa" | "approx" | "none";
+  phoneticSource?:
+    | "kaikki_open"
+    | "dictionaryapi_free"
+    | "aictionary_open"
+    | "remix_webp_ocr"
+    | "oxford_licensed"
+    | "cambridge_licensed"
+    | null;
   partOfSpeech?: string | null;
   definitionsEn?: string[];
   definitionsZh?: string[];
@@ -39,10 +49,19 @@ type Props = {
 export function DictionaryPanel({ word, showClose = false, onClose }: Props) {
   const t = useTranslations("StoryPanel");
   const sourceLabel = word?.source ? t(`dictionary.source.${word.source}`) : null;
+  const phoneticSourceLabel = word?.phoneticSource ? t(`dictionary.source.${word.phoneticSource}`) : null;
   const zhDefinitions =
     word?.definitionsZh && word.definitionsZh.length > 0 ? word.definitionsZh : [t("dictionary.fallbackDefinitionZh")];
   const enDefinitions =
     word?.definitionsEn && word.definitionsEn.length > 0 ? word.definitionsEn : [t("dictionary.fallbackDefinitionEn")];
+  const phoneticKind = word?.phoneticKind ?? (word?.phoneticDisplay || word?.phoneticIpa ? "approx" : "none");
+  const phoneticValue = word?.phoneticDisplay?.trim() || word?.phoneticIpa?.trim() || null;
+  const phoneticLabel =
+    phoneticKind === "ipa"
+      ? t("dictionary.phoneticIpaLabel")
+      : phoneticKind === "approx"
+        ? t("dictionary.phoneticApproxLabel")
+        : t("dictionary.phoneticNoneLabel");
   const senses =
     word?.senses && word.senses.length > 0
       ? word.senses
@@ -54,6 +73,8 @@ export function DictionaryPanel({ word, showClose = false, onClose }: Props) {
             examples: [],
           },
         ];
+  const displayPartOfSpeech =
+    word?.partOfSpeech?.trim() || senses.find((sense) => sense.partOfSpeech?.trim())?.partOfSpeech?.trim() || null;
 
   if (!word) {
     return (
@@ -85,7 +106,11 @@ export function DictionaryPanel({ word, showClose = false, onClose }: Props) {
       <div className="space-y-3 text-sm">
         <div>
           <p className="mb-1 text-xs font-medium text-zinc-700">{t("dictionary.phonetic")}</p>
-          <p className="font-medium text-zinc-900">{word.phoneticIpa?.trim() || t("dictionary.fallbackPhonetic")}</p>
+          <p className="font-medium text-zinc-900">{phoneticValue || t("dictionary.fallbackPhonetic")}</p>
+          <p className="mt-1 text-xs text-zinc-700">{phoneticLabel}</p>
+          {phoneticSourceLabel ? (
+            <p className="mt-0.5 text-xs text-zinc-700">{t("dictionary.phoneticSourceLabel", { source: phoneticSourceLabel })}</p>
+          ) : null}
         </div>
 
         {word.audioUrl ? (
@@ -96,7 +121,7 @@ export function DictionaryPanel({ word, showClose = false, onClose }: Props) {
 
         <div>
           <p className="mb-1 text-xs font-medium text-zinc-700">{t("dictionary.partOfSpeech")}</p>
-          <p className="text-zinc-800">{word.partOfSpeech?.trim() || t("dictionary.fallbackPartOfSpeech")}</p>
+          <p className="text-zinc-800">{displayPartOfSpeech || t("dictionary.fallbackPartOfSpeech")}</p>
         </div>
 
         <div>
