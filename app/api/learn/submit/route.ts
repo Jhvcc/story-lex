@@ -3,15 +3,16 @@ import { NextRequest } from "next/server";
 import { ok, fail } from "@/lib/api/response";
 import { parseLearnSubmitInput } from "@/lib/api/validation";
 import { submitLearningResult } from "@/lib/domain/learning-service";
-import { SEED_USER_ID } from "@/lib/constants";
+import { requireUserFromRequest } from "@/lib/auth/session";
 
 export async function POST(request: NextRequest) {
   try {
+    const user = await requireUserFromRequest(request);
     const body = await request.json();
     const input = parseLearnSubmitInput(body);
 
     const result = await submitLearningResult({
-      userId: SEED_USER_ID,
+      userId: user.id,
       storyId: input.storyId,
       wordScores: input.wordScores,
       timeSpentSec: input.timeSpentSec,

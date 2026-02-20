@@ -1,4 +1,4 @@
-# StoryLex MVP
+# StoryLex
 
 StoryLex is a contextual vocabulary learning app with a closed loop:
 
@@ -14,15 +14,36 @@ StoryLex is a contextual vocabulary learning app with a closed loop:
 - Next.js App Router (TypeScript)
 - PostgreSQL + Prisma
 - Pluggable LLM provider (`mock` / `zhipu` / `openai`)
+- Invite-only auth with magic link sessions
+- Offline-first dictionary with online phonetic/audio fallback
 
 ## API Endpoints
 
+### Learning
 - `POST /api/story/generate`
 - `POST /api/learn/submit`
 - `GET /api/review/today?wordbookId=wb_001`
 - `GET /api/wordbooks`
 - `POST /api/story/feedback`
 - `GET /api/story/:id/feedback-trace`
+
+### Auth
+- `POST /api/auth/request-link`
+- `GET /api/auth/verify?token=...&locale=...`
+- `POST /api/auth/logout`
+- `GET /api/auth/session`
+
+### Dictionary
+- `GET /api/dictionary/search?q=word&limit=20`
+- `GET /api/dictionary/entry?word=adapt`
+- `POST /api/internal/dictionary/sync` (`x-sync-secret` required)
+
+### Admin
+- `GET/POST /api/admin/invitations`
+- `POST /api/admin/invitations/:id/revoke`
+- `GET /api/admin/access-requests`
+- `POST /api/admin/access-requests/:id/approve`
+- `POST /api/admin/access-requests/:id/reject`
 
 ## Pages
 
@@ -31,6 +52,9 @@ StoryLex is a contextual vocabulary learning app with a closed loop:
 - `/zh/story/:id`, `/en/story/:id`
 - `/zh/review`, `/en/review`
 - `/zh/progress`, `/en/progress`
+- `/zh/dictionary`, `/en/dictionary`
+- `/zh/login`, `/en/login`
+- `/zh/admin/invites`, `/en/admin/invites` (admin only)
 
 ## Quick Start
 
@@ -41,6 +65,7 @@ cp .env.example .env
 ```
 
 Set your `ZHIPU_API_KEY` in `.env` before generating stories with real model calls.
+For invite/admin login, set `ADMIN_EMAILS` to a comma-separated email list.
 
 2. Install dependencies:
 
@@ -72,7 +97,10 @@ Current tests cover picker, quality gate, SRS update, and prompt generation.
 
 ## Notes
 
-- MVP uses single user mode (`SEED_USER_ID`) and does not include authentication.
-- For production, replace seed-only assumptions with real user identity and authorization.
+- Authentication is invite-only; unauthenticated emails become pending access requests.
+- Magic links are currently printed to server logs (no SMTP integration in this phase).
+- Offline dictionary data defaults to built-in fallback and supports external pack via `OFFLINE_DICTIONARY_PACK_URL`.
+- Dictionary phonetic/audio fallback uses `dictionaryapi.dev`.
+- Daily dictionary sync can be triggered by GitHub Actions calling `/api/internal/dictionary/sync`.
 - Feedback trace is queryable by story id via `/api/story/:id/feedback-trace`.
 - Zhipu is supported via `LLM_PROVIDER=zhipu`, `LLM_MODEL=glm-4-flash` (or another GLM model), and `ZHIPU_API_KEY`.

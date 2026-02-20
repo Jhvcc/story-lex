@@ -1,0 +1,25 @@
+name: Daily Dictionary Sync
+
+on:
+  schedule:
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger dictionary sync endpoint
+        env:
+          APP_BASE_URL: ${{ secrets.APP_BASE_URL }}
+          SYNC_JOB_SECRET: ${{ secrets.SYNC_JOB_SECRET }}
+        run: |
+          if [ -z "$APP_BASE_URL" ] || [ -z "$SYNC_JOB_SECRET" ]; then
+            echo "APP_BASE_URL or SYNC_JOB_SECRET is missing"
+            exit 1
+          fi
+
+          curl --fail-with-body -sS -X POST "$APP_BASE_URL/api/internal/dictionary/sync" \
+            -H "Content-Type: application/json" \
+            -H "x-sync-secret: $SYNC_JOB_SECRET" \
+            -d '{"trigger":"scheduled"}'

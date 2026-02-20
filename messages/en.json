@@ -30,6 +30,10 @@
         "title": "Learning Progress",
         "description": "Track familiarity distribution and high-error words."
       },
+      "dictionary": {
+        "title": "Dictionary",
+        "description": "Look up definitions, IPA and pronunciation audio."
+      },
       "dueToday": "Due Today"
     },
     "duePreview": {
@@ -147,6 +151,7 @@
     "dictionary": {
       "title": "Dictionary",
       "empty": "Click highlighted words in the story or vocabulary list to view details.",
+      "loading": "Loading dictionary data...",
       "phonetic": "Phonetic",
       "partOfSpeech": "Part of speech",
       "definitionZh": "Chinese definition",
@@ -155,7 +160,19 @@
       "fallbackPartOfSpeech": "Part of speech coming soon",
       "fallbackDefinitionZh": "Chinese definition coming soon",
       "fallbackDefinitionEn": "Definition coming soon",
-      "close": "Close"
+      "close": "Close",
+      "audioUnsupported": "Audio playback is not supported in this browser.",
+      "sourceLabel": "Source: {source}",
+      "updatedAt": "Synced at: {time}",
+      "sourceUpdatedAt": "Source updated at: {time}",
+      "license": "License: {license}",
+      "sourceLink": "View source",
+      "source": {
+        "kaikki_open": "Offline open dictionary (Kaikki/Wiktionary)",
+        "dictionaryapi_free": "dictionaryapi.dev free service",
+        "oxford_licensed": "Oxford licensed dictionary",
+        "cambridge_licensed": "Cambridge licensed dictionary"
+      }
     },
     "scores": {
       "title": "Word-level scoring (SRS)",
@@ -197,6 +214,87 @@
       "title": "Top 20 High-error Words",
       "empty": "No data yet.",
       "item": "Wrong {count}"
+    }
+  },
+  "LoginPage": {
+    "title": "Invite-only Login",
+    "subtitle": "Enter your invited email. A one-time magic link will be generated (printed to server logs for now).",
+    "email": "Email",
+    "submit": "Send login link",
+    "submitting": "Sending...",
+    "sentMessage": "Login link generated. Please check server console output.",
+    "pendingMessage": "Your email is not invited yet. Access request has been submitted for review.",
+    "previewLabel": "Debug link",
+    "errors": {
+      "missingToken": "Token is missing from the URL.",
+      "invalidToken": "Magic link is invalid or expired.",
+      "blocked": "Account is not active. Please contact an admin.",
+      "submitFailed": "Failed to send. Please retry."
+    }
+  },
+  "UserNav": {
+    "login": "Login",
+    "anonymous": "Anonymous",
+    "dictionary": "Dictionary",
+    "admin": "Invites",
+    "logout": "Logout",
+    "signingOut": "Signing out..."
+  },
+  "DictionaryPage": {
+    "title": "Dictionary",
+    "subtitle": "Offline dictionary as primary data, with free IPA/audio fallback.",
+    "searchLabel": "Search",
+    "searchPlaceholder": "Type an English word, e.g. adapt",
+    "search": "Search",
+    "searching": "Searching...",
+    "hasEntry": "Ready",
+    "noEntry": "Pending",
+    "empty": "Type a keyword to start searching.",
+    "entryEmpty": "Pick a word from the left panel to view details.",
+    "fallbackPhonetic": "Phonetic coming soon",
+    "fallbackPartOfSpeech": "Part of speech coming soon",
+    "fallbackDefinitionZh": "Chinese definition coming soon",
+    "fallbackDefinitionEn": "Definition coming soon",
+    "definitionZh": "Chinese definition",
+    "definitionEn": "English definition",
+    "audioUnsupported": "Audio playback is not supported in this browser.",
+    "sourceLabel": "Source: {source}",
+    "updatedLabel": "Synced at: {time}",
+    "sourceUpdatedLabel": "Source updated at: {time}",
+    "licenseLabel": "License: {license}",
+    "sourceLink": "View source",
+    "errors": {
+      "searchFailed": "Search failed. Please retry.",
+      "entryFailed": "Failed to load entry. Please retry."
+    },
+    "source": {
+      "kaikki_open": "Offline open dictionary (Kaikki/Wiktionary)",
+      "dictionaryapi_free": "dictionaryapi.dev free service",
+      "oxford_licensed": "Oxford licensed dictionary",
+      "cambridge_licensed": "Cambridge licensed dictionary"
+    }
+  },
+  "AdminInvitesPage": {
+    "title": "Invitation Admin",
+    "subtitle": "Manage invitations and pending access requests.",
+    "createTitle": "Create invitation",
+    "notePlaceholder": "Note (optional)",
+    "create": "Create invitation",
+    "submitting": "Submitting...",
+    "inviteCreated": "Invitation created.",
+    "pendingRequests": "Pending requests",
+    "approve": "Approve",
+    "reject": "Reject",
+    "requestApproved": "Request approved and invitation created.",
+    "emptyRequests": "No pending requests.",
+    "invitations": "Invitations",
+    "inviteMeta": "Expires {expiresAt} · Used {used} · Revoked {revoked}",
+    "revoke": "Revoke",
+    "emptyInvites": "No invitations yet.",
+    "yes": "Yes",
+    "no": "No",
+    "errors": {
+      "createFailed": "Failed to create invitation."
     }
   }
 }

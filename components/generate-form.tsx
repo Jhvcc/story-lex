@@ -255,7 +255,7 @@ export function GenerateForm() {
               </option>
             ))}
           </select>
-          {selectedWordbook?.description ? <p className="mt-1 text-xs text-zinc-500">{selectedWordbook.description}</p> : null}
+          {selectedWordbook?.description ? <p className="mt-1 text-xs text-zinc-700">{selectedWordbook.description}</p> : null}
           {wordbookLoadError ? <p className="mt-1 text-xs text-amber-700">{wordbookLoadError}</p> : null}
         </div>
 
@@ -318,7 +318,7 @@ export function GenerateForm() {
           </div>
         </div>
 
-        <div className="rounded-md border border-zinc-200 bg-zinc-50 p-3 text-xs text-zinc-600">
+        <div className="rounded-md border border-zinc-200 bg-zinc-50 p-3 text-xs text-zinc-800">
           <button type="button" className="font-medium underline" onClick={() => setShowAdvanced((prev) => !prev)}>
             {showAdvanced ? t("hideAdvanced") : t("showAdvanced")}
           </button>
@@ -349,7 +349,7 @@ export function GenerateForm() {
         <section className="space-y-3 rounded-lg border border-zinc-200 bg-white p-5 shadow-sm" aria-live="polite">
           <div className="flex items-center justify-between">
             <p className="text-sm font-semibold">{t("progress.title")}</p>
-            <p className="text-xs text-zinc-500">{t("progress.eta")}</p>
+            <p className="text-xs text-zinc-700">{t("progress.eta")}</p>
           </div>
           <div className="h-2 overflow-hidden rounded-full bg-zinc-100" role="progressbar" aria-valuenow={progressPercent} aria-valuemin={0} aria-valuemax={100}>
             <div className="h-full bg-zinc-900 transition-all" style={{ width: `${progressPercent}%` }} />
@@ -360,7 +360,7 @@ export function GenerateForm() {
               const isCompleted = stage === "done" || stage === "fallback" || stage === "error" ? true : index < currentIndex;
               const isCurrent = stage === stageItem;
               return (
-                <li key={stageItem} className={`rounded border px-2 py-1 ${isCurrent ? "border-zinc-900 bg-zinc-900 text-white" : isCompleted ? "border-zinc-300 bg-zinc-50" : "border-zinc-200 text-zinc-500"}`}>
+                <li key={stageItem} className={`rounded border px-2 py-1 ${isCurrent ? "border-zinc-900 bg-zinc-900 text-white" : isCompleted ? "border-zinc-300 bg-zinc-50" : "border-zinc-200 text-zinc-700"}`}>
                   {t(`progress.stages.${stageItem}`)}
                 </li>
               );
@@ -373,12 +373,13 @@ export function GenerateForm() {
       {result ? (
         <section className="space-y-4 rounded-lg border border-zinc-200 bg-white p-6 shadow-sm">
           <header className="space-y-1">
-            <p className="text-sm text-zinc-500">{t("result.requestId")}: {result.requestId}</p>
+            <p className="text-sm text-zinc-700">{t("result.requestId")}: {result.requestId}</p>
             {result.degraded ? (
               <>
                 <p className="text-sm font-medium text-amber-700">{t("result.degraded")}</p>
-                <p className="text-sm text-zinc-600">{translateReason(result.reason ?? result.error?.code)}</p>
-                {result.attempts ? <p className="text-xs text-zinc-500">{t("result.attempts", { count: result.attempts })}</p> : null}
+                <p className="text-sm text-zinc-800">{translateReason(result.reason ?? result.error?.code)}</p>
+                {result.error?.message ? <p className="text-xs text-zinc-700">{result.error.message}</p> : null}
+                {result.attempts ? <p className="text-xs text-zinc-700">{t("result.attempts", { count: result.attempts })}</p> : null}
               </>
             ) : (
               <p className="text-sm font-medium text-emerald-700">{t("result.success")}</p>
@@ -410,7 +411,7 @@ export function GenerateForm() {
               {result.paragraphs.map((paragraph, index) => (
                 <article key={index} className="rounded border border-zinc-100 p-3">
                   <p className="mb-2 text-sm leading-7">{paragraph.en}</p>
-                  <p className="text-sm leading-7 text-zinc-600">{paragraph.zh}</p>
+                  <p className="text-sm leading-7 text-zinc-800">{paragraph.zh}</p>
                 </article>
               ))}
             </div>

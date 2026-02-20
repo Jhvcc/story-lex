@@ -23,8 +23,13 @@ export const getStoryById = async (storyId: string) => {
   });
 };
 
-export const getRecentStories = async (limit = 10) => {
+export const getRecentStories = async (limit = 10, userId?: string) => {
   return prisma.story.findMany({
+    where: userId
+      ? {
+          userId,
+        }
+      : undefined,
     include: {
       paragraphs: {
         orderBy: {

@@ -5,8 +5,10 @@ import { getMessages } from "next-intl/server";
 import { notFound } from "next/navigation";
 
 import { LanguageSwitcher } from "@/components/language-switcher";
+import { UserNav } from "@/components/user-nav";
 import { Link } from "@/i18n/navigation";
 import { routing } from "@/i18n/routing";
+import { getOptionalServerUser } from "@/lib/auth/session";
 
 type Props = {
   children: ReactNode;
@@ -21,6 +23,7 @@ export default async function LocaleLayout({ children, params }: Props) {
   }
 
   const messages = await getMessages();
+  const user = await getOptionalServerUser();
 
   return (
     <NextIntlClientProvider locale={locale} messages={messages}>
@@ -29,7 +32,19 @@ export default async function LocaleLayout({ children, params }: Props) {
           <Link href="/" className="text-sm font-semibold text-zinc-700">
             StoryLex
           </Link>
-          <LanguageSwitcher />
+          <div className="flex items-center gap-3">
+            <LanguageSwitcher />
+            <UserNav
+              user={
+                user
+                  ? {
+                      email: user.email,
+                      role: user.role,
+                    }
+                  : null
+              }
+            />
+          </div>
         </header>
         {children}
       </div>

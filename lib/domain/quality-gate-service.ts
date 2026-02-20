@@ -6,13 +6,55 @@ type QualityInput = {
   draft: StoryDraft;
 };
 
-const buildWordSet = (text: string): Set<string> => {
-  const tokens = tokenizeWords(text);
-  return new Set(tokens.flatMap((token) => [normalizeWord(token), stemWord(token)]));
+const expandTokenForms = (token: string): string[] => {
+  const normalized = normalizeWord(token);
+  if (!normalized) {
+    return [];
+  }
+
+  const forms = new Set<string>([normalized, stemWord(normalized)]);
+
+  if (normalized.endsWith("ing") && normalized.length > 5) {
+    const base = normalized.slice(0, -3);
+    forms.add(base);
+    if (/(.)\1$/.test(base)) {
+      forms.add(base.slice(0, -1));
+    }
+    if (!base.endsWith("e")) {
+      forms.add(`${base}e`);
+    }
+  }
+
+  if (normalized.endsWith("ed") && normalized.length > 4) {
+    const base = normalized.slice(0, -2);
+    forms.add(base);
+    if (/(.)\1$/.test(base)) {
+      forms.add(base.slice(0, -1));
+    }
+    if (!base.endsWith("e")) {
+      forms.add(`${base}e`);
+    }
+  }
+
+  if (normalized.endsWith("es") && normalized.length > 4) {
+    const base = normalized.slice(0, -2);
+    forms.add(base);
+    if (base.endsWith("i")) {
+      forms.add(`${base.slice(0, -1)}y`);
+    }
+  }
+
+  return Array.from(forms).filter(Boolean);
 };
 
-const findMissingWords = (targetWords: string[], text: string): string[] => {
-  const set = buildWordSet(text);
+const buildWordSet = (text: string, highlightedWords: string[] = []): Set<string> => {
+  const tokens = tokenizeWords(text);
+  const highlights = highlightedWords.flatMap((word) => expandTokenForms(word));
+  return new Set(tokens.flatMap((token) => expandTokenForms(token)).concat(highlights));
+};
+
+const findMissingWords = (targetWords: string[], text: string, highlightedWords: string[]): string[] => {
+  const set = buildWordSet(text, highlightedWords);
 
   return targetWords.filter((word) => {
     const normalized = normalizeWord(word);
@@ -62,7 +104,8 @@ export const evaluateQuality = ({ targetWords, draft }: QualityInput): QualityRe
   }
 
   const wholeEnText = draft.paragraphs.map((paragraph) => paragraph.en).join("\n");
-  const missingWords = findMissingWords(targetWords, wholeEnText);
+  const highlightedWords = draft.paragraphs.flatMap((paragraph) => paragraph.highlightedWords ?? []);
+  const missingWords = findMissingWords(targetWords, wholeEnText, highlightedWords);
 
   if (missingWords.length > 0) {
     issues.push(`missing_words(${missingWords.join(",")})`);

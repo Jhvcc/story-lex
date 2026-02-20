@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 
 import { DictionaryPanel, type DictionaryWord } from "@/components/dictionary-panel";
@@ -19,8 +19,23 @@ type Paragraph = {
 
 type Props = {
   storyId: string;
-  words: DictionaryWord[];
+  words: Array<{ wordId: string; text: string }>;
   paragraphs: Paragraph[];
+};
+
+type DictionaryApiEntry = {
+  word: string;
+  headword: string;
+  phoneticIpa: string | null;
+  audioUrl: string | null;
+  partOfSpeech: string | null;
+  definitionsEn: string[];
+  definitionsZh: string[];
+  source: "kaikki_open" | "dictionaryapi_free" | "oxford_licensed" | "cambridge_licensed";
+  sourceUrl: string | null;
+  sourceLicense: string | null;
+  sourceUpdatedAt: string | null;
+  lastSyncedAt: string;
 };
 
 const normalizeWord = (value: string): string => {
@@ -44,11 +59,14 @@ export function StoryLearningPanel({ storyId, words, paragraphs }: Props) {
   const [interestScore, setInterestScore] = useState(4);
   const [comment, setComment] = useState("");
   const [mobileDictionaryOpen, setMobileDictionaryOpen] = useState(false);
+  const [dictionaryLoading, setDictionaryLoading] = useState(false);
 
   const [entryState, setEntryState] = useState<DictionaryEntryState>({
     activeWordId: words[0]?.wordId ?? null,
     source: "wordlist",
   });
+
+  const [dictionaryByWordId, setDictionaryByWordId] = useState<Record<string, DictionaryApiEntry>>({});
 
   const [wordScores, setWordScores] = useState<Record<string, number>>(() => {
     const initial: Record<string, number> = {};
@@ -63,7 +81,7 @@ export function StoryLearningPanel({ storyId, words, paragraphs }: Props) {
   }, [words]);
 
   const wordByText = useMemo(() => {
-    const map = new Map<string, DictionaryWord>();
+    const map = new Map<string, { wordId: string; text: string }>();
     for (const word of words) {
       const normalized = normalizeWord(word.text);
       if (normalized && !map.has(normalized)) {
@@ -77,8 +95,71 @@ export function StoryLearningPanel({ storyId, words, paragraphs }: Props) {
     if (!entryState.activeWordId) {
       return null;
     }
-    return wordById.get(entryState.activeWordId) ?? null;
-  }, [entryState.activeWordId, wordById]);
+
+    const base = wordById.get(entryState.activeWordId);
+    if (!base) {
+      return null;
+    }
+
+    const entry = dictionaryByWordId[entryState.activeWordId];
+
+    const merged: DictionaryWord = {
+      wordId: base.wordId,
+      text: entry?.headword || base.text,
+      phoneticIpa: entry?.phoneticIpa ?? null,
+      audioUrl: entry?.audioUrl ?? null,
+      partOfSpeech: entry?.partOfSpeech ?? null,
+      definitionZh: entry?.definitionsZh?.[0] ?? null,
+      definitionEn: entry?.definitionsEn?.[0] ?? null,
+      source: entry?.source ?? null,
+      sourceUrl: entry?.sourceUrl ?? null,
+      sourceLicense: entry?.sourceLicense ?? null,
+      sourceUpdatedAt: entry?.sourceUpdatedAt ?? null,
+      lastSyncedAt: entry?.lastSyncedAt ?? null,
+    };
+
+    return merged;
+  }, [entryState.activeWordId, wordById, dictionaryByWordId]);
+
+  useEffect(() => {
+    const activeId = entryState.activeWordId;
+    if (!activeId || dictionaryByWordId[activeId]) {
+      return;
+    }
+
+    const base = wordById.get(activeId);
+    if (!base) {
+      return;
+    }
+
+    let cancelled = false;
+    setDictionaryLoading(true);
+
+    const loadEntry = async () => {
+      try {
+        const response = await fetch(`/api/dictionary/entry?word=${encodeURIComponent(base.text)}`);
+        const payload = (await response.json()) as { entry?: DictionaryApiEntry };
+        if (!response.ok || !payload.entry || cancelled) {
+          return;
+        }
+
+        setDictionaryByWordId((prev) => ({
+          ...prev,
+          [activeId]: payload.entry as DictionaryApiEntry,
+        }));
+      } finally {
+        if (!cancelled) {
+          setDictionaryLoading(false);
+        }
+      }
+    };
+
+    void loadEntry();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [entryState.activeWordId, dictionaryByWordId, wordById]);
 
   const mappedScores = useMemo(
     () =>
@@ -211,7 +292,7 @@ export function StoryLearningPanel({ storyId, words, paragraphs }: Props) {
                         );
                       })}
                     </p>
-                    {showZh ? <p className="mt-2 text-sm leading-7 text-zinc-600">{paragraph.zh}</p> : null}
+                    {showZh ? <p className="mt-2 text-sm leading-7 text-zinc-800">{paragraph.zh}</p> : null}
                   </article>
                 );
               })}
@@ -265,7 +346,7 @@ export function StoryLearningPanel({ storyId, words, paragraphs }: Props) {
               >
                 {submittingLearn ? t("scores.submitting") : t("scores.submit")}
               </button>
-              {learnMessage ? <p className="text-sm text-zinc-600">{learnMessage}</p> : null}
+              {learnMessage ? <p className="text-sm text-zinc-800">{learnMessage}</p> : null}
             </div>
           </section>
 
@@ -326,12 +407,13 @@ export function StoryLearningPanel({ storyId, words, paragraphs }: Props) {
               >
                 {submittingFeedback ? t("feedback.submitting") : t("feedback.submit")}
               </button>
-              {feedbackMessage ? <p className="text-sm text-zinc-600">{feedbackMessage}</p> : null}
+              {feedbackMessage ? <p className="text-sm text-zinc-800">{feedbackMessage}</p> : null}
             </div>
           </section>
         </div>
 
         <aside className="sticky top-4 hidden self-start lg:block">
+          {dictionaryLoading ? <p className="mb-2 text-xs text-zinc-700">{t("dictionary.loading")}</p> : null}
           <DictionaryPanel word={activeWord} />
         </aside>
       </div>

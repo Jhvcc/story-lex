@@ -4,6 +4,10 @@ const prisma = new PrismaClient();
 
 const SEED_USER_ID = process.env.SEED_USER_ID ?? "seed_user";
 const WORD_BOOK_ID = "wb_001";
+const ADMIN_EMAILS = (process.env.ADMIN_EMAILS ?? "")
+  .split(",")
+  .map((email) => email.trim().toLowerCase())
+  .filter(Boolean);
 
 const RAW_WORDS = `
 ability
@@ -606,13 +610,34 @@ const words = RAW_WORDS
 async function main() {
   await prisma.user.upsert({
     where: { id: SEED_USER_ID },
-    update: { name: "Seed User" },
+    update: { name: "Seed User", status: "active", role: "admin" },
     create: {
       id: SEED_USER_ID,
       name: "Seed User",
       email: "seed@storylex.local",
+      status: "active",
+      role: "admin",
+      emailVerifiedAt: new Date(),
     },
   });
+
+  for (const email of ADMIN_EMAILS) {
+    await prisma.user.upsert({
+      where: { email },
+      update: {
+        role: "admin",
+        status: "active",
+      },
+      create: {
+        id: `admin_${email.replace(/[^a-z0-9]/g, "_")}`,
+        email,
+        name: email.split("@")[0] || "Admin",
+        role: "admin",
+        status: "active",
+        emailVerifiedAt: new Date(),
+      },
+    });
+  }
 
   await prisma.wordBook.upsert({
     where: { id: WORD_BOOK_ID },
@@ -638,6 +663,41 @@ async function main() {
         definitionZh: word.definitionZh,
       },
       create: word,
+    });
+
+    await prisma.dictionaryEntry.upsert({
+      where: {
+        wordId_source: {
+          wordId: word.id,
+          source: "kaikki_open",
+        },
+      },
+      update: {
+        headword: word.text,
+        phoneticIpa: word.phoneticIpa,
+        partOfSpeech: null,
+        definitionsEn: [word.definitionEn],
+        definitionsZh: [word.definitionZh],
+        examples: [],
+        sourceUrl: "https://kaikki.org/dictionary/",
+        sourceLicense: "CC BY-SA 3.0 and GFDL",
+        isPrimary: true,
+        lastSyncedAt: new Date(),
+      },
+      create: {
+        id: `de_${word.id}`,
+        wordId: word.id,
+        source: "kaikki_open",
+        headword: word.text,
+        phoneticIpa: word.phoneticIpa,
+        partOfSpeech: null,
+        definitionsEn: [word.definitionEn],
+        definitionsZh: [word.definitionZh],
+        examples: [],
+        sourceUrl: "https://kaikki.org/dictionary/",
+        sourceLicense: "CC BY-SA 3.0 and GFDL",
+        isPrimary: true,
+      },
     });
   }
 

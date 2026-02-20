@@ -13,7 +13,7 @@ export function LanguageSwitcher() {
 
   return (
     <div className="inline-flex items-center gap-2 rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm shadow-sm">
-      <span className="text-zinc-500">{t("label")}</span>
+      <span className="text-zinc-700">{t("label")}</span>
       {routing.locales.map((nextLocale) => {
         const active = locale === nextLocale;
         const localeLabelKey = nextLocale as "zh" | "en";

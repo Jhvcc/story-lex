@@ -30,6 +30,10 @@
         "title": "学习进度",
         "description": "查看熟练度分布和高错词统计。"
       },
+      "dictionary": {
+        "title": "词典",
+        "description": "查询词条释义、音标和发音。"
+      },
       "dueToday": "今日到期"
     },
     "duePreview": {
@@ -147,6 +151,7 @@
     "dictionary": {
       "title": "词典卡",
       "empty": "点击正文高亮词或下方词汇查看词典信息。",
+      "loading": "词典数据加载中...",
       "phonetic": "音标",
       "partOfSpeech": "词性",
       "definitionZh": "中文释义",
@@ -155,7 +160,19 @@
       "fallbackPartOfSpeech": "词性补充中",
       "fallbackDefinitionZh": "释义补充中",
       "fallbackDefinitionEn": "Definition coming soon",
-      "close": "关闭"
+      "close": "关闭",
+      "audioUnsupported": "当前浏览器不支持音频播放。",
+      "sourceLabel": "来源：{source}",
+      "updatedAt": "同步时间：{time}",
+      "sourceUpdatedAt": "源数据更新时间：{time}",
+      "license": "许可：{license}",
+      "sourceLink": "查看来源",
+      "source": {
+        "kaikki_open": "开源离线词典（Kaikki/Wiktionary）",
+        "dictionaryapi_free": "dictionaryapi.dev 免费服务",
+        "oxford_licensed": "Oxford 商业授权词典",
+        "cambridge_licensed": "Cambridge 商业授权词典"
+      }
     },
     "scores": {
       "title": "逐词评分（SRS）",
@@ -197,6 +214,87 @@
       "title": "高错词 Top 20",
       "empty": "暂无数据。",
       "item": "错误 {count}"
+    }
+  },
+  "LoginPage": {
+    "title": "邀请制登录",
+    "subtitle": "请输入受邀邮箱，我们会生成一次性魔法链接（当前在控制台输出）。",
+    "email": "邮箱",
+    "submit": "发送登录链接",
+    "submitting": "发送中...",
+    "sentMessage": "登录链接已生成，请查看服务端控制台输出。",
+    "pendingMessage": "你的邮箱尚未被邀请，已提交访问申请，等待管理员审核。",
+    "previewLabel": "调试链接",
+    "errors": {
+      "missingToken": "链接缺少 token 参数。",
+      "invalidToken": "登录链接无效或已过期。",
+      "blocked": "账号暂不可用，请联系管理员。",
+      "submitFailed": "发送失败，请稍后重试。"
+    }
+  },
+  "UserNav": {
+    "login": "登录",
+    "anonymous": "未命名用户",
+    "dictionary": "词典",
+    "admin": "邀请管理",
+    "logout": "退出",
+    "signingOut": "退出中..."
+  },
+  "DictionaryPage": {
+    "title": "词典",
+    "subtitle": "离线词典主数据 + 免费音标/音频补全。",
+    "searchLabel": "查词",
+    "searchPlaceholder": "输入英文单词，如 adapt",
+    "search": "搜索",
+    "searching": "搜索中...",
+    "hasEntry": "已收录",
+    "noEntry": "待补全",
+    "empty": "请输入关键词开始搜索。",
+    "entryEmpty": "选择左侧词条查看详情。",
+    "fallbackPhonetic": "音标补充中",
+    "fallbackPartOfSpeech": "词性补充中",
+    "fallbackDefinitionZh": "释义补充中",
+    "fallbackDefinitionEn": "Definition coming soon",
+    "definitionZh": "中文释义",
+    "definitionEn": "英文释义",
+    "audioUnsupported": "当前浏览器不支持音频播放。",
+    "sourceLabel": "来源：{source}",
+    "updatedLabel": "同步时间：{time}",
+    "sourceUpdatedLabel": "源数据更新时间：{time}",
+    "licenseLabel": "许可：{license}",
+    "sourceLink": "查看来源",
+    "errors": {
+      "searchFailed": "搜索失败，请稍后重试。",
+      "entryFailed": "读取词条失败，请稍后重试。"
+    },
+    "source": {
+      "kaikki_open": "开源离线词典（Kaikki/Wiktionary）",
+      "dictionaryapi_free": "dictionaryapi.dev 免费服务",
+      "oxford_licensed": "Oxford 商业授权词典",
+      "cambridge_licensed": "Cambridge 商业授权词典"
+    }
+  },
+  "AdminInvitesPage": {
+    "title": "邀请管理",
+    "subtitle": "管理邀请码与待审核访问请求。",
+    "createTitle": "创建邀请",
+    "notePlaceholder": "备注（可选）",
+    "create": "创建邀请",
+    "submitting": "提交中...",
+    "inviteCreated": "邀请已创建。",
+    "pendingRequests": "待审核请求",
+    "approve": "通过",
+    "reject": "拒绝",
+    "requestApproved": "请求已通过并生成邀请。",
+    "emptyRequests": "暂无待审核请求。",
+    "invitations": "邀请列表",
+    "inviteMeta": "过期时间 {expiresAt} · 已使用 {used} · 已撤销 {revoked}",
+    "revoke": "撤销",
+    "emptyInvites": "暂无邀请记录。",
+    "yes": "是",
+    "no": "否",
+    "errors": {
+      "createFailed": "创建邀请失败。"
     }
   }
 }

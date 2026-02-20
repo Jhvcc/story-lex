@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { ErrorCode, toAppError } from "@/lib/errors";
+import { AppError, ErrorCode, toAppError } from "@/lib/errors";
 
 export const ok = <T>(data: T, init?: ResponseInit) => {
   return NextResponse.json(data, { status: 200, ...init });

@@ -1,8 +1,11 @@
 import { ok, fail } from "@/lib/api/response";
+import { requireUserFromRequest } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/prisma";
+import { NextRequest } from "next/server";
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
+    await requireUserFromRequest(request);
     const wordbooks = await prisma.wordBook.findMany({
       include: {
         _count: {

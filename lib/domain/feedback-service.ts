@@ -171,6 +171,7 @@ export const getFeedbackTraceByStoryId = async (storyId: string) => {
 
   return {
     storyId: story.id,
+    userId: story.userId,
     requestId: story.requestId,
     status: story.status,
     degraded: story.degraded,

@@ -97,6 +97,10 @@ export const submitLearningResult = async (input: {
     throw new AppError(ErrorCode.NOT_FOUND, "Story not found", 404);
   }
 
+  if (story.userId !== input.userId) {
+    throw new AppError(ErrorCode.NOT_FOUND, "Story not found", 404);
+  }
+
   const storyWordSet = new Set(story.storyWords.map((item) => item.wordId));
 
   const updates = await prisma.$transaction(async (tx) => {

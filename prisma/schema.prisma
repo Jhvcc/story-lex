@@ -21,15 +21,58 @@ enum StoryStatus {
   fallback
 }
 
+enum DictionarySource {
+  kaikki_open
+  dictionaryapi_free
+  oxford_licensed
+  cambridge_licensed
+}
+
+enum DictionarySyncTrigger {
+  manual
+  scheduled
+  on_demand
+}
+
+enum DictionarySyncStatus {
+  running
+  success
+  failed
+}
+
+enum UserRole {
+  user
+  admin
+}
+
+enum UserStatus {
+  pending
+  active
+  blocked
+}
+
+enum AccessRequestStatus {
+  pending
+  approved
+  rejected
+}
+
 model User {
   id               String             @id
   email            String?            @unique
   name             String?
+  role             UserRole           @default(user)
+  status           UserStatus         @default(pending)
+  emailVerifiedAt  DateTime?
+  lastLoginAt      DateTime?
   createdAt        DateTime           @default(now())
   stories          Story[]
   wordProgress     UserWordProgress[]
   storyRecords     UserStoryRecord[]
   storyFeedback    UserStoryFeedback[]
+  authSessions     AuthSession[]
+  invitations      Invitation[]       @relation("InvitationCreator")
+  reviewedAccessRequests AccessRequest[] @relation("AccessRequestReviewer")
 }
 
 model Word {
@@ -46,6 +89,7 @@ model Word {
   wordBooks       WordBookWord[]
   storyWords      StoryWord[]
   userProgress    UserWordProgress[]
+  dictionaryEntries DictionaryEntry[]
 
   @@index([level])
   @@index([frequencyRank])
@@ -215,4 +259,104 @@ model UserStoryFeedback {
 
   @@index([storyId, createdAt])
   @@index([userId, createdAt])
+}
+
+model DictionaryEntry {
+  id            String           @id
+  wordId         String
+  source         DictionarySource
+  headword       String
+  phoneticIpa    String?
+  audioUrl       String?
+  partOfSpeech   String?
+  definitionsZh  Json
+  definitionsEn  Json
+  examples       Json?
+  sourceUrl      String?
+  sourceLicense  String?
+  sourceUpdatedAt DateTime?
+  lastSyncedAt   DateTime        @default(now())
+  isPrimary      Boolean         @default(false)
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  word Word @relation(fields: [wordId], references: [id], onDelete: Cascade)
+
+  @@unique([wordId, source])
+  @@index([headword])
+  @@index([isPrimary])
+}
+
+model DictionarySyncRun {
+  id           String               @id
+  trigger      DictionarySyncTrigger
+  status       DictionarySyncStatus
+  totalWords   Int                  @default(0)
+  updatedCount Int                  @default(0)
+  failedCount  Int                  @default(0)
+  startedAt    DateTime             @default(now())
+  endedAt      DateTime?
+  errorSummary String?
+  createdAt    DateTime             @default(now())
+}
+
+model Invitation {
+  id              String    @id
+  email           String
+  tokenHash       String
+  expiresAt       DateTime
+  usedAt          DateTime?
+  revokedAt       DateTime?
+  createdByUserId String
+  note            String?
+  createdAt       DateTime  @default(now())
+
+  createdBy User @relation("InvitationCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  magicLinkTokens MagicLinkToken[]
+
+  @@index([email])
+  @@index([expiresAt])
+}
+
+model AccessRequest {
+  id              String              @id
+  email           String              @unique
+  status          AccessRequestStatus @default(pending)
+  requestedAt     DateTime            @default(now())
+  reviewedAt      DateTime?
+  reviewedByUserId String?
+  rejectionReason String?
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+
+  reviewedBy User? @relation("AccessRequestReviewer", fields: [reviewedByUserId], references: [id], onDelete: SetNull)
+}
+
+model MagicLinkToken {
+  id           String    @id
+  email        String
+  tokenHash    String
+  expiresAt    DateTime
+  consumedAt   DateTime?
+  createdAt    DateTime  @default(now())
+  invitationId String?
+
+  invitation Invitation? @relation(fields: [invitationId], references: [id], onDelete: SetNull)
+
+  @@index([email, expiresAt])
+}
+
+model AuthSession {
+  id               String   @id
+  userId           String
+  sessionTokenHash String
+  expiresAt        DateTime
+  createdAt        DateTime @default(now())
+  revokedAt        DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([sessionTokenHash])
+  @@index([expiresAt])
+  @@index([userId])
 }

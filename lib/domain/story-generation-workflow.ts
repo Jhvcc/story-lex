@@ -1,7 +1,7 @@
 import type { StoryLength, StoryLevel, Strategy } from "@/lib/domain/types";
 import { getWordCandidates } from "@/lib/domain/wordbook-service";
 import { pickWords } from "@/lib/domain/picker-service";
-import { generateStoryDraft } from "@/lib/domain/story-service";
+import { generateStoryDraft, repairStoryDraft } from "@/lib/domain/story-service";
 import { evaluateQuality } from "@/lib/domain/quality-gate-service";
 import { getTodayReviewList } from "@/lib/domain/learning-service";
 import { recordGateEvent, recordGenerationRun } from "@/lib/domain/feedback-service";
@@ -50,7 +50,7 @@ export const runGenerateStoryWorkflow = async (input: GenerateWorkflowInput) => 
   for (let attempt = 1; attempt <= MAX_GENERATION_ATTEMPTS; attempt += 1) {
     lastAttempt = attempt;
     try {
-      const storyOutput = await generateStoryDraft({
+      let storyOutput = await generateStoryDraft({
         level: input.level,
         words: pickedWordTexts,
         length: input.length,
@@ -61,7 +61,7 @@ export const runGenerateStoryWorkflow = async (input: GenerateWorkflowInput) => 
 
       await recordGateEvent({ requestId, gate: storyOutput.gate3 });
 
-      const quality = evaluateQuality({
+      let quality = evaluateQuality({
         targetWords: pickedWordTexts,
         draft: storyOutput.draft,
       });
@@ -69,7 +69,38 @@ export const runGenerateStoryWorkflow = async (input: GenerateWorkflowInput) => 
       await recordGateEvent({ requestId, gate: quality.gate4 });
 
       if (!quality.pass) {
+        const repairIssues =
+          quality.missingWords.length > 0
+            ? [...quality.issues, `must_include_words(${quality.missingWords.join(",")})`]
+            : quality.issues;
+
+        storyOutput = await repairStoryDraft({
+          original: storyOutput.draft,
+          issues: repairIssues,
+          words: pickedWordTexts,
+          level: input.level,
+          length: input.length,
+          attempt,
+        });
+
+        await recordGateEvent({ requestId, gate: storyOutput.gate3 });
+
+        quality = evaluateQuality({
+          targetWords: pickedWordTexts,
+          draft: storyOutput.draft,
+        });
+
+        await recordGateEvent({ requestId, gate: quality.gate4 });
+      }
+
+      if (!quality.pass) {
         lastErrorCode = ErrorCode.QUALITY_GATE_FAIL;
+        lastErrorMessage = quality.issues.length > 0 ? `Gate-4 failed: ${quality.issues.join("; ")}` : "Gate-4 failed";
+        lastErrorDetails = {
+          missingWords: quality.missingWords,
+          issues: quality.issues,
+          action: quality.action,
+        };
         await recordGenerationRun({
           requestId,
           attempt,
