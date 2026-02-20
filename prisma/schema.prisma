@@ -1,0 +1,217 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum StoryLength {
+  short
+  medium
+  long
+}
+
+enum StoryStatus {
+  generated
+  validated
+  published
+  learned
+  fallback
+}
+
+model User {
+  id               String             @id
+  email            String?            @unique
+  name             String?
+  createdAt        DateTime           @default(now())
+  stories          Story[]
+  wordProgress     UserWordProgress[]
+  storyRecords     UserStoryRecord[]
+  storyFeedback    UserStoryFeedback[]
+}
+
+model Word {
+  id              String             @id
+  text            String             @unique
+  lemma           String
+  level           String
+  partOfSpeech    String?
+  frequencyRank   Int?
+  definitionEn    String?
+  definitionZh    String?
+  createdAt       DateTime           @default(now())
+  wordBooks       WordBookWord[]
+  storyWords      StoryWord[]
+  userProgress    UserWordProgress[]
+
+  @@index([level])
+  @@index([frequencyRank])
+}
+
+model WordBook {
+  id          String        @id
+  name        String
+  description String?
+  isSystem    Boolean       @default(true)
+  createdAt   DateTime      @default(now())
+  words       WordBookWord[]
+  stories     Story[]
+}
+
+model WordBookWord {
+  wordBookId String
+  wordId     String
+  createdAt  DateTime @default(now())
+
+  wordBook WordBook @relation(fields: [wordBookId], references: [id], onDelete: Cascade)
+  word     Word     @relation(fields: [wordId], references: [id], onDelete: Cascade)
+
+  @@id([wordBookId, wordId])
+  @@index([wordId])
+}
+
+model Story {
+  id             String               @id
+  requestId      String
+  userId         String
+  wordBookId     String
+  level          String
+  length         StoryLength
+  style          String               @default("neutral")
+  status         StoryStatus          @default(generated)
+  degraded       Boolean              @default(false)
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @updatedAt
+
+  user           User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  wordBook       WordBook             @relation(fields: [wordBookId], references: [id], onDelete: Cascade)
+  paragraphs     StoryParagraph[]
+  storyWords     StoryWord[]
+  records        UserStoryRecord[]
+  feedback       UserStoryFeedback[]
+  generationRuns StoryGenerationRun[]
+  feedbackEvents FeedbackEvent[]
+
+  @@index([userId, createdAt])
+  @@index([wordBookId, createdAt])
+  @@index([requestId])
+}
+
+model StoryParagraph {
+  id               String   @id
+  storyId          String
+  paragraphIndex   Int
+  en               String
+  zh               String
+  highlightedWords Json
+
+  story Story @relation(fields: [storyId], references: [id], onDelete: Cascade)
+
+  @@index([storyId, paragraphIndex])
+}
+
+model StoryWord {
+  storyId         String
+  wordId          String
+  sourceCategory  String
+  pickedWeight    Float?
+
+  story Story @relation(fields: [storyId], references: [id], onDelete: Cascade)
+  word  Word  @relation(fields: [wordId], references: [id], onDelete: Cascade)
+
+  @@id([storyId, wordId])
+  @@index([wordId])
+}
+
+model UserWordProgress {
+  userId          String
+  wordId          String
+  familiarityScore Int      @default(0)
+  easeFactor      Float     @default(2.5)
+  intervalDays    Int       @default(1)
+  nextReviewDate  DateTime  @default(now())
+  wrongCount      Int       @default(0)
+  reviewCount     Int       @default(0)
+  lastReviewedAt  DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  word Word @relation(fields: [wordId], references: [id], onDelete: Cascade)
+
+  @@id([userId, wordId])
+  @@index([nextReviewDate])
+}
+
+model UserStoryRecord {
+  id           String   @id
+  userId       String
+  storyId      String
+  timeSpentSec Int
+  completed    Boolean
+  createdAt    DateTime @default(now())
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  story Story @relation(fields: [storyId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
+
+model StoryGenerationRun {
+  id             String   @id
+  storyId         String?
+  requestId       String
+  attempt         Int
+  model           String
+  promptVersion   String
+  latencyMs       Int
+  gate1Pass       Boolean
+  gate2Pass       Boolean
+  gate3Pass       Boolean
+  gate4Pass       Boolean
+  qualityScore    Float?
+  finalAction     String
+  errorCode       String?
+  createdAt       DateTime @default(now())
+
+  story Story? @relation(fields: [storyId], references: [id], onDelete: SetNull)
+
+  @@index([storyId, attempt])
+  @@index([requestId, attempt])
+}
+
+model FeedbackEvent {
+  id          String   @id
+  requestId   String
+  storyId     String?
+  gateName    String
+  pass        Boolean
+  action      String
+  issues      Json
+  metadata    Json?
+  createdAt   DateTime @default(now())
+
+  story Story? @relation(fields: [storyId], references: [id], onDelete: SetNull)
+
+  @@index([requestId, gateName])
+  @@index([storyId])
+}
+
+model UserStoryFeedback {
+  id               String   @id
+  storyId          String
+  userId           String
+  difficultyScore  Int
+  naturalnessScore Int
+  interestScore    Int
+  comment          String?
+  createdAt        DateTime @default(now())
+
+  story Story @relation(fields: [storyId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([storyId, createdAt])
+  @@index([userId, createdAt])
+}

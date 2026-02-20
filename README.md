@@ -1,36 +1,77 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# StoryLex MVP
 
-## Getting Started
+StoryLex is a contextual vocabulary learning app with a closed loop:
 
-First, run the development server:
+1. pick words from wordbook
+2. generate EN+ZH story
+3. run quality gates and retries
+4. submit learning scores
+5. update SRS and review list
+6. collect system/user feedback trace
+
+## Stack
+
+- Next.js App Router (TypeScript)
+- PostgreSQL + Prisma
+- Pluggable LLM provider (`mock` / `zhipu` / `openai`)
+
+## API Endpoints
+
+- `POST /api/story/generate`
+- `POST /api/learn/submit`
+- `GET /api/review/today?wordbookId=wb_001`
+- `POST /api/story/feedback`
+- `GET /api/story/:id/feedback-trace`
+
+## Pages
+
+- `/` dashboard
+- `/generate`
+- `/story/:id`
+- `/review`
+- `/progress`
+
+## Quick Start
+
+1. Configure environment:
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+cp .env.example .env
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Set your `ZHIPU_API_KEY` in `.env` before generating stories with real model calls.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+2. Install dependencies:
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+pnpm install
+```
 
-## Learn More
+3. Run Prisma migration and seed:
 
-To learn more about Next.js, take a look at the following resources:
+```bash
+pnpm prisma:migrate
+pnpm prisma:generate
+pnpm prisma:seed
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+4. Start app:
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+```bash
+pnpm dev
+```
 
-## Deploy on Vercel
+## Testing
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+```bash
+pnpm test
+```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Current tests cover picker, quality gate, SRS update, and prompt generation.
+
+## Notes
+
+- MVP uses single user mode (`SEED_USER_ID`) and does not include authentication.
+- For production, replace seed-only assumptions with real user identity and authorization.
+- Feedback trace is queryable by story id via `/api/story/:id/feedback-trace`.
+- Zhipu is supported via `LLM_PROVIDER=zhipu`, `LLM_MODEL=glm-4-flash` (or another GLM model), and `ZHIPU_API_KEY`.
