@@ -3,19 +3,10 @@ import { readFile } from "fs/promises";
 import path from "path";
 
 import { PrismaClient } from "@prisma/client";
-import { PrismaNeon } from "@prisma/adapter-neon";
 import { PrismaPg } from "@prisma/adapter-pg";
 
 const createPrismaClient = () => {
   const databaseUrl = process.env.DATABASE_URL ?? "postgresql://postgres:postgres@localhost:5432/storylex";
-  const useNeonAdapter =
-    process.env.PRISMA_USE_NEON === "true" || Boolean(databaseUrl && databaseUrl.includes("neon.tech"));
-
-  if (useNeonAdapter) {
-    const adapter = new PrismaNeon({ connectionString: databaseUrl });
-    return new PrismaClient({ adapter });
-  }
-
   const adapter = new PrismaPg({ connectionString: databaseUrl });
   return new PrismaClient({ adapter });
 };
@@ -480,168 +471,182 @@ async function main() {
   const orderedWords = Array.from(allWords.values()).sort((a, b) => a.text.localeCompare(b.text));
   const wordIdByText = new Map<string, string>();
 
-  for (let index = 0; index < orderedWords.length; index += 1) {
-    const word = orderedWords[index]!;
-    const merged = mergedLexicon.get(word.text);
-    const frequencyRank = index + 1;
-    const level = normalizeLevel(merged?.level ?? word.level, word.level).level;
-    const partOfSpeech = merged?.partOfSpeech ?? word.partOfSpeech;
-    const definitionEn = merged?.definitionsEn?.[0] ?? word.definitionEn;
-    const definitionZh = merged?.definitionsZh?.[0] ?? word.definitionZh;
+  const BATCH_SIZE = 200;
+  for (let batchStart = 0; batchStart < orderedWords.length; batchStart += BATCH_SIZE) {
+    const batch = orderedWords.slice(batchStart, batchStart + BATCH_SIZE);
 
-    const saved = await prisma.word.upsert({
-      where: { text: word.text },
-      update: {
-        lemma: word.lemma,
-        level,
-        partOfSpeech,
-        frequencyRank,
-        definitionEn,
-        definitionZh,
+    await prisma.$transaction(
+      async (tx) => {
+        for (let i = 0; i < batch.length; i += 1) {
+          const word = batch[i]!;
+          const index = batchStart + i;
+          const merged = mergedLexicon.get(word.text);
+          const frequencyRank = index + 1;
+          const level = normalizeLevel(merged?.level ?? word.level, word.level).level;
+          const partOfSpeech = merged?.partOfSpeech ?? word.partOfSpeech;
+          const definitionEn = merged?.definitionsEn?.[0] ?? word.definitionEn;
+          const definitionZh = merged?.definitionsZh?.[0] ?? word.definitionZh;
+
+          const saved = await tx.word.upsert({
+            where: { text: word.text },
+            update: {
+              lemma: word.lemma,
+              level,
+              partOfSpeech,
+              frequencyRank,
+              definitionEn,
+              definitionZh,
+            },
+            create: {
+              id: toStableWordId(word.text),
+              text: word.text,
+              lemma: word.lemma,
+              level,
+              partOfSpeech,
+              phoneticIpa: null,
+              frequencyRank,
+              definitionEn,
+              definitionZh,
+            },
+          });
+
+          wordIdByText.set(word.text, saved.id);
+
+          const sourceCoverage = new Set(merged?.sourceCoverage ?? []);
+          const hasAictionary = sourceCoverage.has("aictionary_open");
+          const hasRemix = sourceCoverage.has("remix_webp_ocr");
+          const senses = merged?.senses ?? [];
+          const mergedPronunciation = merged?.pronunciation?.trim() || null;
+          const mergedDefinitionsEn =
+            merged?.definitionsEn && merged.definitionsEn.length > 0 ? merged.definitionsEn : [definitionEn];
+          const mergedDefinitionsZh =
+            merged?.definitionsZh && merged.definitionsZh.length > 0 ? merged.definitionsZh : [definitionZh];
+          const isKaikkiPrimary = !hasAictionary && !hasRemix;
+          const isAictionaryPrimary = hasAictionary;
+          const isRemixPrimary = !hasAictionary && hasRemix;
+
+          await tx.dictionaryEntry.upsert({
+            where: {
+              wordId_source: {
+                wordId: saved.id,
+                source: "kaikki_open",
+              },
+            },
+            update: {
+              headword: word.text,
+              partOfSpeech,
+              definitionsEn: [definitionEn],
+              definitionsZh: [definitionZh],
+              senses,
+              examples: [],
+              sourceUrl: "https://kaikki.org/dictionary/",
+              sourceLicense: "CC BY-SA 3.0 and GFDL",
+              isPrimary: isKaikkiPrimary,
+              lastSyncedAt: new Date(),
+            },
+            create: {
+              id: `de_${saved.id}`,
+              wordId: saved.id,
+              source: "kaikki_open",
+              headword: word.text,
+              phoneticIpa: null,
+              audioUrl: null,
+              partOfSpeech,
+              definitionsEn: [definitionEn],
+              definitionsZh: [definitionZh],
+              senses,
+              examples: [],
+              sourceUrl: "https://kaikki.org/dictionary/",
+              sourceLicense: "CC BY-SA 3.0 and GFDL",
+              isPrimary: isKaikkiPrimary,
+            },
+          });
+
+          if (hasAictionary) {
+            await tx.dictionaryEntry.upsert({
+              where: {
+                wordId_source: {
+                  wordId: saved.id,
+                  source: "aictionary_open",
+                },
+              },
+              update: {
+                headword: word.text,
+                phoneticIpa: mergedPronunciation,
+                partOfSpeech,
+                definitionsEn: mergedDefinitionsEn,
+                definitionsZh: mergedDefinitionsZh,
+                senses,
+                examples: senses.flatMap((sense) => sense.examples),
+                sourceUrl: "https://github.com/ahpxex/Aictionary",
+                sourceLicense: "See upstream repository license",
+                isPrimary: isAictionaryPrimary,
+                lastSyncedAt: new Date(),
+              },
+              create: {
+                id: `de_aic_${saved.id}`,
+                wordId: saved.id,
+                source: "aictionary_open",
+                headword: word.text,
+                phoneticIpa: mergedPronunciation,
+                audioUrl: null,
+                partOfSpeech,
+                definitionsEn: mergedDefinitionsEn,
+                definitionsZh: mergedDefinitionsZh,
+                senses,
+                examples: senses.flatMap((sense) => sense.examples),
+                sourceUrl: "https://github.com/ahpxex/Aictionary",
+                sourceLicense: "See upstream repository license",
+                isPrimary: isAictionaryPrimary,
+              },
+            });
+          }
+
+          if (hasRemix) {
+            await tx.dictionaryEntry.upsert({
+              where: {
+                wordId_source: {
+                  wordId: saved.id,
+                  source: "remix_webp_ocr",
+                },
+              },
+              update: {
+                headword: word.text,
+                partOfSpeech,
+                definitionsEn: mergedDefinitionsEn,
+                definitionsZh: mergedDefinitionsZh,
+                senses,
+                examples: [],
+                sourceUrl: "https://github.com/SteveSuv/remix-words-funny",
+                sourceLicense: "See upstream repository license",
+                isPrimary: isRemixPrimary,
+                lastSyncedAt: new Date(),
+              },
+              create: {
+                id: `de_rmx_${saved.id}`,
+                wordId: saved.id,
+                source: "remix_webp_ocr",
+                headword: word.text,
+                phoneticIpa: null,
+                audioUrl: null,
+                partOfSpeech,
+                definitionsEn: mergedDefinitionsEn,
+                definitionsZh: mergedDefinitionsZh,
+                senses,
+                examples: [],
+                sourceUrl: "https://github.com/SteveSuv/remix-words-funny",
+                sourceLicense: "See upstream repository license",
+                isPrimary: isRemixPrimary,
+              },
+            });
+          }
+        }
       },
-      create: {
-        id: toStableWordId(word.text),
-        text: word.text,
-        lemma: word.lemma,
-        level,
-        partOfSpeech,
-        phoneticIpa: null,
-        frequencyRank,
-        definitionEn,
-        definitionZh,
-      },
-    });
+      { timeout: 120_000 },
+    );
 
-    wordIdByText.set(word.text, saved.id);
-
-    const sourceCoverage = new Set(merged?.sourceCoverage ?? []);
-    const hasAictionary = sourceCoverage.has("aictionary_open");
-    const hasRemix = sourceCoverage.has("remix_webp_ocr");
-    const senses = merged?.senses ?? [];
-    const mergedPronunciation = merged?.pronunciation?.trim() || null;
-    const mergedDefinitionsEn =
-      merged?.definitionsEn && merged.definitionsEn.length > 0 ? merged.definitionsEn : [definitionEn];
-    const mergedDefinitionsZh =
-      merged?.definitionsZh && merged.definitionsZh.length > 0 ? merged.definitionsZh : [definitionZh];
-    const isKaikkiPrimary = !hasAictionary && !hasRemix;
-    const isAictionaryPrimary = hasAictionary;
-    const isRemixPrimary = !hasAictionary && hasRemix;
-
-    await prisma.dictionaryEntry.upsert({
-      where: {
-        wordId_source: {
-          wordId: saved.id,
-          source: "kaikki_open",
-        },
-      },
-      update: {
-        headword: word.text,
-        partOfSpeech,
-        definitionsEn: [definitionEn],
-        definitionsZh: [definitionZh],
-        senses,
-        examples: [],
-        sourceUrl: "https://kaikki.org/dictionary/",
-        sourceLicense: "CC BY-SA 3.0 and GFDL",
-        isPrimary: isKaikkiPrimary,
-        lastSyncedAt: new Date(),
-      },
-      create: {
-        id: `de_${saved.id}`,
-        wordId: saved.id,
-        source: "kaikki_open",
-        headword: word.text,
-        phoneticIpa: null,
-        audioUrl: null,
-        partOfSpeech,
-        definitionsEn: [definitionEn],
-        definitionsZh: [definitionZh],
-        senses,
-        examples: [],
-        sourceUrl: "https://kaikki.org/dictionary/",
-        sourceLicense: "CC BY-SA 3.0 and GFDL",
-        isPrimary: isKaikkiPrimary,
-      },
-    });
-
-    if (hasAictionary) {
-      await prisma.dictionaryEntry.upsert({
-        where: {
-          wordId_source: {
-            wordId: saved.id,
-            source: "aictionary_open",
-          },
-        },
-        update: {
-          headword: word.text,
-          phoneticIpa: mergedPronunciation,
-          partOfSpeech,
-          definitionsEn: mergedDefinitionsEn,
-          definitionsZh: mergedDefinitionsZh,
-          senses,
-          examples: senses.flatMap((sense) => sense.examples),
-          sourceUrl: "https://github.com/ahpxex/Aictionary",
-          sourceLicense: "See upstream repository license",
-          isPrimary: isAictionaryPrimary,
-          lastSyncedAt: new Date(),
-        },
-        create: {
-          id: `de_aic_${saved.id}`,
-          wordId: saved.id,
-          source: "aictionary_open",
-          headword: word.text,
-          phoneticIpa: mergedPronunciation,
-          audioUrl: null,
-          partOfSpeech,
-          definitionsEn: mergedDefinitionsEn,
-          definitionsZh: mergedDefinitionsZh,
-          senses,
-          examples: senses.flatMap((sense) => sense.examples),
-          sourceUrl: "https://github.com/ahpxex/Aictionary",
-          sourceLicense: "See upstream repository license",
-          isPrimary: isAictionaryPrimary,
-        },
-      });
-    }
-
-    if (hasRemix) {
-      await prisma.dictionaryEntry.upsert({
-        where: {
-          wordId_source: {
-            wordId: saved.id,
-            source: "remix_webp_ocr",
-          },
-        },
-        update: {
-          headword: word.text,
-          partOfSpeech,
-          definitionsEn: mergedDefinitionsEn,
-          definitionsZh: mergedDefinitionsZh,
-          senses,
-          examples: [],
-          sourceUrl: "https://github.com/SteveSuv/remix-words-funny",
-          sourceLicense: "See upstream repository license",
-          isPrimary: isRemixPrimary,
-          lastSyncedAt: new Date(),
-        },
-        create: {
-          id: `de_rmx_${saved.id}`,
-          wordId: saved.id,
-          source: "remix_webp_ocr",
-          headword: word.text,
-          phoneticIpa: null,
-          audioUrl: null,
-          partOfSpeech,
-          definitionsEn: mergedDefinitionsEn,
-          definitionsZh: mergedDefinitionsZh,
-          senses,
-          examples: [],
-          sourceUrl: "https://github.com/SteveSuv/remix-words-funny",
-          sourceLicense: "See upstream repository license",
-          isPrimary: isRemixPrimary,
-        },
-      });
-    }
+    const batchEnd = Math.min(batchStart + BATCH_SIZE, orderedWords.length);
+    console.log(`[seed] words batch ${batchStart + 1}-${batchEnd}/${orderedWords.length}`);
   }
 
   for (const book of manifest) {

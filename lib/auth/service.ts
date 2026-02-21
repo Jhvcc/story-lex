@@ -23,6 +23,24 @@ const addDays = (date: Date, days: number) => {
   return next;
 };
 
+const resolveBaseUrl = (requestBaseUrl?: string): string => {
+  // APP_BASE_URL is the single source of truth for magic link host.
+  // Request-derived origin is only a fallback when APP_BASE_URL is invalid.
+  try {
+    return new URL(APP_BASE_URL).origin;
+  } catch {
+    if (requestBaseUrl) {
+      try {
+        return new URL(requestBaseUrl).origin;
+      } catch {
+        // ignore invalid runtime origin and fallback below
+      }
+    }
+    console.log("resolveBaseUrl fallback to localhost:3000");
+    return "http://localhost:3000";
+  }
+};
+
 export const normalizeEmail = (email: string): string => {
   return email.trim().toLowerCase();
 };
@@ -48,7 +66,7 @@ const getActiveInvitationForEmail = async (email: string) => {
   });
 };
 
-export const requestMagicLink = async (emailRaw: string, locale = "zh", nextPath?: string) => {
+export const requestMagicLink = async (emailRaw: string, locale = "zh", nextPath?: string, requestBaseUrl?: string) => {
   const email = normalizeEmail(emailRaw);
   const now = new Date();
 
@@ -121,7 +139,8 @@ export const requestMagicLink = async (emailRaw: string, locale = "zh", nextPath
 
   const safeNextPath =
     nextPath && nextPath.startsWith("/") && !nextPath.startsWith("//") ? nextPath : `/${locale}`;
-  const verifyUrl = `${APP_BASE_URL}/api/auth/verify?token=${rawToken}&locale=${locale}&next=${encodeURIComponent(
+  const baseUrl = resolveBaseUrl(requestBaseUrl);
+  const verifyUrl = `${baseUrl}/api/auth/verify?token=${rawToken}&locale=${locale}&next=${encodeURIComponent(
     safeNextPath,
   )}`;
   console.log(`[StoryLex] Magic login link for ${email}: ${verifyUrl}`);

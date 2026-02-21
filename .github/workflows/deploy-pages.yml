@@ -35,6 +35,28 @@ jobs:
         if: steps.detect.outputs.exists != 'true'
         run: echo "No static directory found (expected docs-site/ or marketing/). Skipping Pages deploy."
 
+      - name: Preflight Pages deploy secrets
+        if: steps.detect.outputs.exists == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_PAGES_PROJECT_NAME: ${{ secrets.CLOUDFLARE_PAGES_PROJECT_NAME }}
+        run: |
+          set -euo pipefail
+
+          REQUIRED_VARS=(
+            CLOUDFLARE_API_TOKEN
+            CLOUDFLARE_ACCOUNT_ID
+            CLOUDFLARE_PAGES_PROJECT_NAME
+          )
+
+          for VAR_NAME in "${REQUIRED_VARS[@]}"; do
+            if [ -z "${!VAR_NAME:-}" ]; then
+              echo "Missing required secret for Pages deploy: $VAR_NAME"
+              exit 1
+            fi
+          done
+
       - name: Deploy to Cloudflare Pages
         if: steps.detect.outputs.exists == 'true'
         uses: cloudflare/pages-action@v1

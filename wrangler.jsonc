@@ -1,20 +1,37 @@
 {
-  "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "story-lex-app",
-  "main": ".open-next/worker.js",
-  "compatibility_date": "2026-02-20",
-  "compatibility_flags": ["nodejs_compat"],
-  "vars": {
-    "PRISMA_USE_NEON": "true",
-    "R2_DICTIONARY_PACK_KEY": "dictionary/latest.json"
-  },
-  "observability": {
-    "enabled": true
-  },
-  "r2_buckets": [
-    {
-      "binding": "DICTIONARY_PACK_BUCKET",
-      "bucket_name": "story-lex-dictionary-pack"
-    }
-  ]
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "story-lex-app",
+	"main": ".open-next/worker.js",
+	"compatibility_date": "2026-02-20",
+	"compatibility_flags": [
+		"nodejs_compat"
+	],
+	"vars": {
+		"PRISMA_USE_NEON": "true",
+		"R2_DICTIONARY_PACK_KEY": "dictionary/latest.json"
+	},
+	"observability": {
+		"enabled": true
+	},
+	"routes": [
+		{
+			"pattern": "story-lex.infohx.com/*",
+			"zone_name": "infohx.com"
+		}
+	],
+	"r2_buckets": [
+		{
+			"binding": "DICTIONARY_PACK_BUCKET",
+			"bucket_name": "story-lex-dictionary-pack"
+		},
+		{
+			"binding": "NEXT_INC_CACHE_R2_BUCKET",
+			"bucket_name": "story-lex-next-cache",
+			"preview_bucket_name": "story-lex-next-cache-preview"
+		},
+		{
+			"bucket_name": "story-lex-next-cache",
+			"binding": "story_lex_next_cache"
+		}
+	]
 }

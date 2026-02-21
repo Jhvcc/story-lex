@@ -33,6 +33,46 @@ jobs:
       - name: Install dependencies
         run: pnpm install --no-frozen-lockfile
 
+      - name: Preflight required deploy secrets
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          APP_BASE_URL: ${{ secrets.APP_BASE_URL }}
+          LLM_PROVIDER: ${{ secrets.LLM_PROVIDER }}
+          LLM_MODEL: ${{ secrets.LLM_MODEL }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+
+          REQUIRED_VARS=(
+            DATABASE_URL
+            APP_BASE_URL
+            LLM_PROVIDER
+            LLM_MODEL
+            CLOUDFLARE_API_TOKEN
+            CLOUDFLARE_ACCOUNT_ID
+          )
+
+          for VAR_NAME in "${REQUIRED_VARS[@]}"; do
+            if [ -z "${!VAR_NAME:-}" ]; then
+              echo "Missing required secret: $VAR_NAME"
+              exit 1
+            fi
+          done
+
+          case "$APP_BASE_URL" in
+            http://*|https://*) ;;
+            *)
+              echo "APP_BASE_URL must start with http:// or https://"
+              exit 1
+              ;;
+          esac
+
+          if [ "$LLM_PROVIDER" != "zhipu" ]; then
+            echo "LLM_PROVIDER must be 'zhipu' for current production strategy"
+            exit 1
+          fi
+
       - name: Prisma migrate deploy
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}

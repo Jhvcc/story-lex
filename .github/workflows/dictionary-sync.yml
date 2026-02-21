@@ -9,17 +9,48 @@ jobs:
   sync:
     runs-on: ubuntu-latest
     steps:
+      - name: Preflight sync secrets
+        env:
+          APP_BASE_URL: ${{ secrets.APP_BASE_URL }}
+          SYNC_JOB_SECRET: ${{ secrets.SYNC_JOB_SECRET }}
+        run: |
+          set -euo pipefail
+
+          if [ -z "${APP_BASE_URL:-}" ]; then
+            echo "Missing required secret: APP_BASE_URL"
+            exit 1
+          fi
+
+          if [ -z "${SYNC_JOB_SECRET:-}" ]; then
+            echo "Missing required secret: SYNC_JOB_SECRET"
+            exit 1
+          fi
+
+          case "$APP_BASE_URL" in
+            http://*|https://*) ;;
+            *)
+              echo "APP_BASE_URL must start with http:// or https://"
+              exit 1
+              ;;
+          esac
+
       - name: Trigger dictionary sync endpoint
         env:
           APP_BASE_URL: ${{ secrets.APP_BASE_URL }}
           SYNC_JOB_SECRET: ${{ secrets.SYNC_JOB_SECRET }}
         run: |
-          if [ -z "$APP_BASE_URL" ] || [ -z "$SYNC_JOB_SECRET" ]; then
-            echo "APP_BASE_URL or SYNC_JOB_SECRET is missing"
+          set -euo pipefail
+
+          RESPONSE_FILE=/tmp/dictionary-sync-response.json
+          STATUS_CODE=$(curl -sS -o "$RESPONSE_FILE" -w "%{http_code}" -X POST "$APP_BASE_URL/api/internal/dictionary/sync" \
+            -H "Content-Type: application/json" \
+            -H "x-sync-secret: $SYNC_JOB_SECRET" \
+            -d '{"trigger":"scheduled"}')
+
+          if [ "$STATUS_CODE" -lt 200 ] || [ "$STATUS_CODE" -ge 300 ]; then
+            cat "$RESPONSE_FILE"
+            echo "Dictionary sync failed with status: $STATUS_CODE"
             exit 1
           fi
 
-          curl --fail-with-body -sS -X POST "$APP_BASE_URL/api/internal/dictionary/sync" \
-            -H "Content-Type: application/json" \
-            -H "x-sync-secret: $SYNC_JOB_SECRET" \
-            -d '{"trigger":"scheduled"}'
+          cat "$RESPONSE_FILE"

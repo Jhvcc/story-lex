@@ -179,6 +179,43 @@ Required deployment variables:
 
 Cloudflare runtime config lives in `wrangler.jsonc`.
 
+### GitHub Secrets vs Cloudflare Runtime
+
+Use both scopes together:
+
+1. GitHub repository secrets are consumed by workflows.
+2. Cloudflare runtime vars/secrets are consumed by the deployed worker process.
+
+GitHub repository secrets (required for workflows):
+
+- `DATABASE_URL`
+- `CLOUDFLARE_API_TOKEN`
+- `CLOUDFLARE_ACCOUNT_ID`
+- `APP_BASE_URL`
+- `SYNC_JOB_SECRET`
+- `LLM_PROVIDER` (fixed: `zhipu`)
+- `LLM_MODEL` (example: `glm-4-flash-250414`)
+- `CLOUDFLARE_PAGES_PROJECT_NAME` (only when using Pages workflow)
+
+Cloudflare Worker runtime (Dashboard -> Worker -> Variables and Secrets):
+
+- Secret: `DATABASE_URL`
+- Secret: `ZHIPU_API_KEY`
+- Secret: `AUTH_COOKIE_SECRET`
+- Secret: `SYNC_JOB_SECRET`
+- Var: `LLM_PROVIDER=zhipu`
+- Var: `LLM_MODEL=glm-4-flash-250414`
+- Var: `APP_BASE_URL=https://<your-domain>`
+- Var: `PRISMA_USE_NEON=true` (already set in `wrangler.jsonc`)
+- Var: `R2_DICTIONARY_PACK_KEY=dictionary/latest.json` (already set in `wrangler.jsonc`)
+- Optional var: `ADMIN_EMAILS`
+
+Consistency rules:
+
+- GitHub `SYNC_JOB_SECRET` must exactly match Cloudflare runtime `SYNC_JOB_SECRET`.
+- GitHub `APP_BASE_URL` must match Cloudflare runtime `APP_BASE_URL`.
+- GitHub `LLM_PROVIDER/LLM_MODEL` should match Cloudflare runtime values.
+
 ### Pages (optional static site)
 
 Main StoryLex app is deployed to Workers. Pages is optional for static sites (for example `docs-site/` or `marketing/`).
